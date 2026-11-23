@@ -7,196 +7,237 @@ import { Plus, Pencil, Trash2, PackageMinus, PackagePlus, UploadCloud } from 'lu
 import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
 import { ConfirmDialog } from '@/components/admin/ConfirmDialog';
 import { SlideOverForm, adminInputClass, adminLabelClass } from '@/components/admin/SlideOverForm';
-import { useAdminStore } from '@/context/AdminStoreContext';
 import { api, normalizeError } from '@/lib/api';
 import { ApiCategory, ApiProduct } from '@/types/products';
-import { AdminProduct, MockCategory, MockColor } from '@/types';
+import { formatEtb } from '@/lib/money';
 
-type InnerTab = 'products' | 'categories' | 'colors';
+type InnerTab = 'products' | 'categories';
 
-const emptyProduct = (): AdminProduct => ({
-  id: `prod-${Date.now()}`,
+type ProductDraft = {
+  id: string;
+  slug?: string;
+  name: string;
+  description: string;
+  price: number;
+  image: string;
+  categoryId: string;
+  categorySlug?: string;
+  stock: number;
+  estimatedDays: number;
+  active: boolean;
+  isNew: boolean;
+};
+
+const emptyProduct = (categoryId = ''): ProductDraft => ({
+  id: '',
   name: '',
   description: '',
   price: 0,
   image: 'https://images.unsplash.com/photo-1434389677669-e08b4cac3105?q=80&w=900&auto=format&fit=crop',
-  hoverImage:
-    'https://images.unsplash.com/photo-1434389677669-e08b4cac3105?q=80&w=900&auto=format&fit=crop',
-  categoryId: '',
-  colorIds: [],
+  categoryId,
   stock: 0,
-  estimatedDays: 7,
-  assignedExpertId: null,
+  estimatedDays: 14,
   active: true,
+  isNew: true,
 });
+
+function buildWritePayload(p: ProductDraft, categories: ApiCategory[]) {
+  const catId = parseInt(p.categoryId, 10);
+  const category = !Number.isNaN(catId) ? catId : categories[0]?.id;
+  if (!category) {
+    throw new Error('Please create a category before saving products.');
+  }
+  const perSize = Math.max(0, Math.floor(p.stock / 4));
+  const remainder = Math.max(0, p.stock - perSize * 4);
+  const sizes = ['Medium', 'Large', 'XL', 'XXL'] as const;
+  const size_variants = sizes.map((size, index) => ({
+    size,
+    stock_quantity: perSize + (index === 0 ? remainder : 0),
+  }));
+  return {
+    name: p.name,
+    category,
+    description: p.description || `${p.name} — handcrafted by ከኩ craft.`,
+    price: p.price,
+    size: sizes.join(', '),
+    stock_quantity: p.stock,
+    production_days: p.estimatedDays || 14,
+    status: p.stock > 0 ? 'active' : 'out_of_stock',
+    is_active: p.active,
+    size_variants,
+  };
+}
 
 export default function AdminProductsPage() {
   const queryClient = useQueryClient();
-  const {
-    products: mockProducts,
-    categories: mockCategories,
-    colors,
-    users,
-    upsertProduct,
-    deleteProduct,
-    adjustStock,
-    setProductActive,
-    upsertCategory,
-    deleteCategory,
-    upsertColor,
-    deleteColor,
-  } = useAdminStore();
-
-  const experts = users.filter((u) => u.role === 'EXPERT');
   const [tab, setTab] = useState<InnerTab>('products');
-  const [editing, setEditing] = useState<AdminProduct | null>(null);
-  const [catEdit, setCatEdit] = useState<MockCategory | null>(null);
-  const [colorEdit, setColorEdit] = useState<MockColor | null>(null);
-  const [confirmDelete, setConfirmDelete] = useState<{ type: string; id: string; name: string } | null>(
+  const [editing, setEditing] = useState<ProductDraft | null>(null);
+  const [catEdit, setCatEdit] = useState<{ id?: string; slug?: string; name: string; isNew: boolean } | null>(
     null
   );
+  const [confirmDelete, setConfirmDelete] = useState<{
+    type: 'product' | 'category';
+    id: string;
+    slug?: string;
+    name: string;
+  } | null>(null);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [formError, setFormError] = useState('');
+  const [actionError, setActionError] = useState('');
 
-  // Live queries from backend
-  const { data: serverProducts = [] } = useQuery<ApiProduct[]>({
+  const { data: serverProducts = [], isLoading: productsLoading } = useQuery<ApiProduct[]>({
     queryKey: ['admin-products'],
     queryFn: () => api.get<ApiProduct[]>('/products/items/'),
     staleTime: 30 * 1000,
   });
 
-  const { data: serverCategories = [] } = useQuery<ApiCategory[]>({
+  const { data: serverCategories = [], isLoading: categoriesLoading } = useQuery<ApiCategory[]>({
     queryKey: ['admin-categories'],
     queryFn: () => api.get<ApiCategory[]>('/products/categories/'),
     staleTime: 30 * 1000,
   });
 
-  const products = useMemo(() => {
-    return serverProducts.map((p) => ({
-      id: String(p.id),
-      slug: p.slug,
-      name: p.name,
-      description: p.description,
-      price: typeof p.price === 'string' ? parseFloat(p.price) : p.price,
-      image:
-        p.images?.[0]?.image ||
-        'https://images.unsplash.com/photo-1434389677669-e08b4cac3105?q=80&w=900&auto=format&fit=crop',
-      hoverImage:
-        p.images?.[1]?.image ||
-        p.images?.[0]?.image ||
-        'https://images.unsplash.com/photo-1434389677669-e08b4cac3105?q=80&w=900&auto=format&fit=crop',
-      categoryId: String(p.category),
-      colorIds: [],
-      stock: typeof p.stock_quantity === 'number' ? p.stock_quantity : 0,
-      estimatedDays: typeof p.production_days === 'number' ? p.production_days : 14,
-      sizeVariants: (p.size_variants || []).map((v) => ({
-        size: v.size,
-        stock: v.stock_quantity,
+  const products = useMemo(
+    () =>
+      serverProducts.map((p) => ({
+        id: String(p.id),
+        slug: p.slug,
+        name: p.name,
+        description: p.description,
+        price: typeof p.price === 'string' ? parseFloat(p.price) : p.price,
+        image:
+          p.images?.[0]?.image ||
+          'https://images.unsplash.com/photo-1434389677669-e08b4cac3105?q=80&w=900&auto=format&fit=crop',
+        categoryId: String(p.category),
+        stock: typeof p.stock_quantity === 'number' ? p.stock_quantity : 0,
+        estimatedDays: typeof p.production_days === 'number' ? p.production_days : 14,
+        active: p.is_active && p.status !== 'archived',
       })),
-      assignedExpertId: null,
-      active: p.is_active && p.status !== 'archived' && p.status !== 'draft',
-    }));
-  }, [serverProducts]);
+    [serverProducts]
+  );
 
-  const categories = useMemo(() => {
-    return serverCategories.map((c) => ({
-      id: String(c.id),
-      name: c.name,
-      slug: c.slug,
-    }));
-  }, [serverCategories]);
+  const categories = useMemo(
+    () =>
+      serverCategories.map((c) => ({
+        id: String(c.id),
+        name: c.name,
+        slug: c.slug,
+      })),
+    [serverCategories]
+  );
 
   const categoryMap = useMemo(
     () => Object.fromEntries(categories.map((c) => [c.id, c])),
     [categories]
   );
-  const colorMap = useMemo(() => Object.fromEntries(colors.map((c) => [c.id, c])), [colors]);
-  const expertMap = useMemo(() => Object.fromEntries(users.map((u) => [u.id, u])), [users]);
 
-  // Mutations
-  const createProductMutation = useMutation({
-    mutationFn: async (p: AdminProduct) => {
-      const catId = parseInt(p.categoryId, 10);
-      const perSize = Math.max(0, Math.floor(p.stock / 4));
-      const remainder = Math.max(0, p.stock - perSize * 4);
-      const sizes = ['Medium', 'Large', 'XL', 'XXL'] as const;
-      const size_variants = sizes.map((size, index) => ({
-        size,
-        stock_quantity: perSize + (index === 0 ? remainder : 0),
-      }));
-      const payload = {
-        name: p.name,
-        category: !isNaN(catId) ? catId : (serverCategories[0]?.id || 1),
-        description: p.description || `${p.name} — handcrafted by ከኩ craft.`,
-        price: p.price,
-        size: sizes.join(', '),
-        stock_quantity: p.stock,
-        production_days: p.estimatedDays || 14,
-        status: p.stock > 0 ? 'active' : 'out_of_stock',
-        is_active: p.active,
-        social_links: { telegram: 'https://t.me/keku_craft' },
-        size_variants,
-      };
-      const created = await api.post<ApiProduct>('/products/items/', payload);
+  const invalidateCatalog = () => {
+    void queryClient.invalidateQueries({ queryKey: ['admin-products'] });
+    void queryClient.invalidateQueries({ queryKey: ['admin-categories'] });
+    void queryClient.invalidateQueries({ queryKey: ['products'] });
+    void queryClient.invalidateQueries({ queryKey: ['categories'] });
+  };
 
-      if (imageFile && created.slug) {
+  const saveProductMutation = useMutation({
+    mutationFn: async (p: ProductDraft) => {
+      const payload = buildWritePayload(p, serverCategories);
+      const saved = p.isNew || !p.slug
+        ? await api.post<ApiProduct>('/products/items/', payload)
+        : await api.patch<ApiProduct>(`/products/items/${p.slug}/`, payload);
+
+      if (imageFile && saved.slug) {
         const formData = new FormData();
         formData.append('image', imageFile);
         formData.append('is_primary', 'true');
-        await api.upload(`/products/items/${created.slug}/images/`, formData);
+        await api.upload(`/products/items/${saved.slug}/images/`, formData);
       }
-      return created;
+      return saved;
     },
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['admin-products'] });
-      void queryClient.invalidateQueries({ queryKey: ['products'] });
+      invalidateCatalog();
       setEditing(null);
       setImageFile(null);
+      setFormError('');
     },
   });
 
-  const createCategoryMutation = useMutation({
-    mutationFn: (cat: { name: string; slug?: string }) =>
-      api.post<ApiCategory>('/products/categories/', {
-        name: cat.name,
-        description: '',
-      }),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['admin-categories'] });
-      void queryClient.invalidateQueries({ queryKey: ['categories'] });
-      setCatEdit(null);
+  const stockMutation = useMutation({
+    mutationFn: async (vars: { slug: string; stock: number; active: boolean }) => {
+      const status = vars.stock > 0 ? 'active' : 'out_of_stock';
+      return api.patch<ApiProduct>(`/products/items/${vars.slug}/`, {
+        stock_quantity: vars.stock,
+        status,
+        is_active: vars.active,
+      });
     },
+    onSuccess: () => invalidateCatalog(),
+    onError: (err) => setActionError(normalizeError(err)),
+  });
+
+  const deleteProductMutation = useMutation({
+    mutationFn: (slug: string) => api.delete(`/products/items/${slug}/`),
+    onSuccess: () => invalidateCatalog(),
+    onError: (err) => setActionError(normalizeError(err)),
+  });
+
+  const saveCategoryMutation = useMutation({
+    mutationFn: async (cat: { slug?: string; name: string; isNew: boolean }) => {
+      if (cat.isNew || !cat.slug) {
+        return api.post<ApiCategory>('/products/categories/', {
+          name: cat.name,
+          description: '',
+        });
+      }
+      return api.patch<ApiCategory>(`/products/categories/${cat.slug}/`, {
+        name: cat.name,
+      });
+    },
+    onSuccess: () => {
+      invalidateCatalog();
+      setCatEdit(null);
+      setFormError('');
+    },
+  });
+
+  const deleteCategoryMutation = useMutation({
+    mutationFn: (slug: string) => api.delete(`/products/categories/${slug}/`),
+    onSuccess: () => invalidateCatalog(),
+    onError: (err) => setActionError(normalizeError(err)),
   });
 
   const saveProduct = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError('');
-    if (!editing || !editing.name) return;
-
+    if (!editing || !editing.name.trim()) return;
     try {
-      await createProductMutation.mutateAsync(editing);
-    } catch {
-      // Fallback to local store mutation
-      upsertProduct(editing);
-      setEditing(null);
+      await saveProductMutation.mutateAsync(editing);
+    } catch (err) {
+      setFormError(normalizeError(err));
     }
+  };
+
+  const adjustStock = (p: (typeof products)[number], delta: number) => {
+    if (!p.slug) return;
+    setActionError('');
+    const nextStock = Math.max(0, p.stock + delta);
+    stockMutation.mutate({
+      slug: p.slug,
+      stock: nextStock,
+      active: nextStock > 0 ? true : p.active,
+    });
   };
 
   return (
     <div>
       <AdminPageHeader
         title="Products Studio"
-        description="Create stock, edit items, manage categories and colors, and assign artisans."
+        description="Create stock, edit items, and manage categories."
         actions={
           tab === 'products' ? (
             <button
               type="button"
               onClick={() => {
-                setEditing({
-                  ...emptyProduct(),
-                  categoryId: categories[0]?.id || '',
-                  assignedExpertId: experts[0]?.id || null,
-                });
+                setEditing(emptyProduct(categories[0]?.id || ''));
                 setImageFile(null);
                 setFormError('');
               }}
@@ -205,39 +246,24 @@ export default function AdminProductsPage() {
               <Plus className="w-3.5 h-3.5" />
               New Product
             </button>
-          ) : tab === 'categories' ? (
+          ) : (
             <button
               type="button"
-              onClick={() =>
-                setCatEdit({ id: `cat-${Date.now()}`, name: '', slug: '' })
-              }
+              onClick={() => setCatEdit({ name: '', isNew: true })}
               className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-[#2C302E] text-white text-[10px] uppercase tracking-widest font-bold hover:bg-[#B85D43] transition-colors"
             >
               <Plus className="w-3.5 h-3.5" />
               New Category
             </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() =>
-                setColorEdit({ id: `col-${Date.now()}`, name: '', hex: '#D4A373' })
-              }
-              className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-[#2C302E] text-white text-[10px] uppercase tracking-widest font-bold hover:bg-[#B85D43] transition-colors"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              New Color
-            </button>
           )
         }
       />
 
-      {/* Tabs */}
       <div className="inline-flex items-center gap-1.5 p-1.5 rounded-full bg-[#EFEBE4]/85 border border-[#EFEBE4] mb-6">
         {(
           [
             ['products', 'Products'],
             ['categories', 'Categories'],
-            ['colors', 'Colors'],
           ] as const
         ).map(([id, label]) => (
           <button
@@ -253,8 +279,17 @@ export default function AdminProductsPage() {
         ))}
       </div>
 
+      {actionError && (
+        <div className="mb-4 rounded-2xl bg-[#B85D43]/10 border border-[#B85D43]/20 px-4 py-3 text-xs font-medium text-[#B85D43]">
+          {actionError}
+        </div>
+      )}
+
       {tab === 'products' && (
         <div className="space-y-4">
+          {(productsLoading || categoriesLoading) && (
+            <p className="text-sm text-[#2C302E]/60 animate-pulse">Loading catalog…</p>
+          )}
           {products.map((p) => (
             <div
               key={p.id}
@@ -271,7 +306,7 @@ export default function AdminProductsPage() {
                     <div>
                       <h3 className="font-serif text-xl font-bold text-[#2C302E]">{p.name}</h3>
                       <p className="text-xs font-medium text-[#2C302E]/50 mt-1">
-                        {categoryMap[p.categoryId]?.name || 'Crochet Piece'} · {p.price.toLocaleString('en-US')} ETB ·{' '}
+                        {categoryMap[p.categoryId]?.name || 'Uncategorized'} · {formatEtb(p.price)} ·{' '}
                         {p.estimatedDays} days ETA
                       </p>
                     </div>
@@ -279,55 +314,51 @@ export default function AdminProductsPage() {
                       Stock: {p.stock}
                       {!p.active && (
                         <span className="ml-2 text-[10px] uppercase tracking-widest text-[#B85D43]">
-                          Out of stock
+                          Inactive
                         </span>
                       )}
                     </p>
                   </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    {p.colorIds.map((cid) => (
-                      <span
-                        key={cid}
-                        className="w-5 h-5 rounded-full border border-black/10"
-                        style={{ backgroundColor: colorMap[cid]?.hex || '#ccc' }}
-                        title={colorMap[cid]?.name}
-                      />
-                    ))}
-                    <span className="text-xs font-medium text-[#2C302E]/50 ml-2">
-                      Expert:{' '}
-                      {p.assignedExpertId
-                        ? expertMap[p.assignedExpertId]?.fullName || '—'
-                        : 'Addis Artisan'}
-                    </span>
-                  </div>
                   <div className="flex flex-wrap gap-2 pt-2">
                     <button
                       type="button"
-                      onClick={() => setEditing({ ...p })}
+                      onClick={() => {
+                        setEditing({
+                          ...p,
+                          description: p.description || '',
+                          isNew: false,
+                        });
+                        setImageFile(null);
+                        setFormError('');
+                      }}
                       className="inline-flex items-center gap-1 px-3 py-2 rounded-full text-[10px] uppercase tracking-widest font-bold border border-[#2C302E]/10 hover:bg-[#EFEBE4]"
                     >
                       <Pencil className="w-3 h-3" /> Edit
                     </button>
                     <button
                       type="button"
-                      onClick={() => adjustStock(p.id, 1)}
+                      onClick={() => adjustStock(p, 1)}
                       className="inline-flex items-center gap-1 px-3 py-2 rounded-full text-[10px] uppercase tracking-widest font-bold border border-[#2C302E]/10 hover:bg-[#EFEBE4]"
                     >
                       <PackagePlus className="w-3 h-3" /> Add Stock
                     </button>
                     <button
                       type="button"
-                      onClick={() => {
-                        adjustStock(p.id, -1);
-                        if (p.stock <= 1) setProductActive(p.id, false);
-                      }}
+                      onClick={() => adjustStock(p, -1)}
                       className="inline-flex items-center gap-1 px-3 py-2 rounded-full text-[10px] uppercase tracking-widest font-bold border border-[#2C302E]/10 hover:bg-[#EFEBE4]"
                     >
                       <PackageMinus className="w-3 h-3" /> Remove Stock
                     </button>
                     <button
                       type="button"
-                      onClick={() => setConfirmDelete({ type: 'product', id: p.id, name: p.name })}
+                      onClick={() =>
+                        setConfirmDelete({
+                          type: 'product',
+                          id: p.id,
+                          slug: p.slug,
+                          name: p.name,
+                        })
+                      }
                       className="inline-flex items-center gap-1 px-3 py-2 rounded-full text-[10px] uppercase tracking-widest font-bold text-[#B85D43] border border-[#B85D43]/20 hover:bg-[#B85D43]/10"
                     >
                       <Trash2 className="w-3 h-3" /> Delete
@@ -358,7 +389,7 @@ export default function AdminProductsPage() {
                   <td className="px-6 py-4 text-right space-x-2">
                     <button
                       type="button"
-                      onClick={() => setCatEdit({ ...c })}
+                      onClick={() => setCatEdit({ id: c.id, slug: c.slug, name: c.name, isNew: false })}
                       className="px-3 py-2 rounded-full text-[10px] uppercase tracking-widest font-bold border border-[#2C302E]/10 hover:bg-[#EFEBE4]"
                     >
                       Edit
@@ -366,7 +397,7 @@ export default function AdminProductsPage() {
                     <button
                       type="button"
                       onClick={() =>
-                        setConfirmDelete({ type: 'category', id: c.id, name: c.name })
+                        setConfirmDelete({ type: 'category', id: c.id, slug: c.slug, name: c.name })
                       }
                       className="px-3 py-2 rounded-full text-[10px] uppercase tracking-widest font-bold text-[#B85D43] border border-[#B85D43]/20"
                     >
@@ -380,48 +411,9 @@ export default function AdminProductsPage() {
         </div>
       )}
 
-      {tab === 'colors' && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {colors.map((c) => (
-            <div
-              key={c.id}
-              className="rounded-[24px] border border-[#EFEBE4] bg-[#FDFBF7] p-5 flex items-center justify-between gap-3 shadow-sm"
-            >
-              <div className="flex items-center gap-3">
-                <span
-                  className="w-10 h-10 rounded-full border border-black/10 shadow-inner"
-                  style={{ backgroundColor: c.hex }}
-                />
-                <div>
-                  <p className="font-serif text-lg font-bold">{c.name}</p>
-                  <p className="font-mono text-xs text-[#2C302E]/50">{c.hex}</p>
-                </div>
-              </div>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => setColorEdit({ ...c })}
-                  className="px-3 py-2 rounded-full text-[10px] uppercase tracking-widest font-bold border border-[#2C302E]/10"
-                >
-                  Edit
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirmDelete({ type: 'color', id: c.id, name: c.name })}
-                  className="px-3 py-2 rounded-full text-[10px] uppercase tracking-widest font-bold text-[#B85D43] border border-[#B85D43]/20"
-                >
-                  Del
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* Slide-over Product Editor */}
       <SlideOverForm
         open={!!editing}
-        title={editing && products.some((p) => p.id === editing.id) ? 'Edit Product' : 'New Product'}
+        title={editing && !editing.isNew ? 'Edit Product' : 'New Product'}
         onClose={() => setEditing(null)}
         widthClass="max-w-xl"
       >
@@ -479,12 +471,23 @@ export default function AdminProductsPage() {
               </div>
             </div>
             <div className="space-y-2">
+              <label className={adminLabelClass}>Production days</label>
+              <input
+                type="number"
+                className={adminInputClass}
+                value={editing.estimatedDays}
+                onChange={(e) => setEditing({ ...editing, estimatedDays: Number(e.target.value) })}
+              />
+            </div>
+            <div className="space-y-2">
               <label className={adminLabelClass}>Category</label>
               <select
                 className={adminInputClass}
                 value={editing.categoryId}
                 onChange={(e) => setEditing({ ...editing, categoryId: e.target.value })}
+                required
               >
+                <option value="">Select category…</option>
                 {categories.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
@@ -518,34 +521,34 @@ export default function AdminProductsPage() {
 
             <button
               type="submit"
-              disabled={createProductMutation.isPending}
+              disabled={saveProductMutation.isPending}
               className="w-full py-3.5 rounded-full bg-[#B85D43] text-white text-[10px] uppercase tracking-widest font-bold hover:bg-[#9c4d37] transition-colors disabled:opacity-50"
             >
-              {createProductMutation.isPending ? 'Saving...' : 'Save Product'}
+              {saveProductMutation.isPending ? 'Saving...' : 'Save Product'}
             </button>
           </form>
         )}
       </SlideOverForm>
 
-      {/* Slide-over Category Editor */}
-      <SlideOverForm
-        open={!!catEdit}
-        title="Category"
-        onClose={() => setCatEdit(null)}
-      >
+      <SlideOverForm open={!!catEdit} title={catEdit?.isNew ? 'New Category' : 'Edit Category'} onClose={() => setCatEdit(null)}>
         {catEdit && (
           <form
             className="space-y-5"
             onSubmit={async (e) => {
               e.preventDefault();
+              setFormError('');
               try {
-                await createCategoryMutation.mutateAsync({ name: catEdit.name });
-              } catch {
-                upsertCategory(catEdit);
-                setCatEdit(null);
+                await saveCategoryMutation.mutateAsync(catEdit);
+              } catch (err) {
+                setFormError(normalizeError(err));
               }
             }}
           >
+            {formError && (
+              <div className="rounded-2xl bg-[#B85D43]/10 border border-[#B85D43]/20 px-4 py-3 text-xs font-bold text-[#B85D43]">
+                {formError}
+              </div>
+            )}
             <div className="space-y-2">
               <label className={adminLabelClass}>Category Name</label>
               <input
@@ -557,56 +560,10 @@ export default function AdminProductsPage() {
             </div>
             <button
               type="submit"
-              disabled={createCategoryMutation.isPending}
+              disabled={saveCategoryMutation.isPending}
               className="w-full py-3.5 rounded-full bg-[#B85D43] text-white text-[10px] uppercase tracking-widest font-bold disabled:opacity-50"
             >
-              Save Category
-            </button>
-          </form>
-        )}
-      </SlideOverForm>
-
-      {/* Slide-over Color Editor */}
-      <SlideOverForm open={!!colorEdit} title="Color" onClose={() => setColorEdit(null)}>
-        {colorEdit && (
-          <form
-            className="space-y-5"
-            onSubmit={(e) => {
-              e.preventDefault();
-              upsertColor(colorEdit);
-              setColorEdit(null);
-            }}
-          >
-            <div className="space-y-2">
-              <label className={adminLabelClass}>Name</label>
-              <input
-                className={adminInputClass}
-                value={colorEdit.name}
-                onChange={(e) => setColorEdit({ ...colorEdit, name: e.target.value })}
-                required
-              />
-            </div>
-            <div className="space-y-2">
-              <label className={adminLabelClass}>Hex</label>
-              <div className="flex gap-3 items-center">
-                <input
-                  type="color"
-                  value={colorEdit.hex}
-                  onChange={(e) => setColorEdit({ ...colorEdit, hex: e.target.value })}
-                  className="w-12 h-12 rounded-xl border border-[#EFEBE4] bg-transparent"
-                />
-                <input
-                  className={adminInputClass}
-                  value={colorEdit.hex}
-                  onChange={(e) => setColorEdit({ ...colorEdit, hex: e.target.value })}
-                />
-              </div>
-            </div>
-            <button
-              type="submit"
-              className="w-full py-3.5 rounded-full bg-[#B85D43] text-white text-[10px] uppercase tracking-widest font-bold"
-            >
-              Save Color
+              {saveCategoryMutation.isPending ? 'Saving...' : 'Save Category'}
             </button>
           </form>
         )}
@@ -615,18 +572,21 @@ export default function AdminProductsPage() {
       <ConfirmDialog
         open={!!confirmDelete}
         title="Delete"
-        message={
-          confirmDelete
-            ? `Delete "${confirmDelete.name}"?`
-            : ''
-        }
+        message={confirmDelete ? `Delete "${confirmDelete.name}"?` : ''}
         confirmLabel="Delete"
         onCancel={() => setConfirmDelete(null)}
         onConfirm={() => {
-          if (!confirmDelete) return;
-          if (confirmDelete.type === 'product') deleteProduct(confirmDelete.id);
-          if (confirmDelete.type === 'category') deleteCategory(confirmDelete.id);
-          if (confirmDelete.type === 'color') deleteColor(confirmDelete.id);
+          if (!confirmDelete?.slug) {
+            setActionError('Missing slug for delete.');
+            setConfirmDelete(null);
+            return;
+          }
+          setActionError('');
+          if (confirmDelete.type === 'product') {
+            deleteProductMutation.mutate(confirmDelete.slug);
+          } else {
+            deleteCategoryMutation.mutate(confirmDelete.slug);
+          }
           setConfirmDelete(null);
         }}
       />
