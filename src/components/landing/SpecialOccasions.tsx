@@ -3,7 +3,6 @@
 import React from 'react';
 import Image from 'next/image';
 import { useQuery } from '@tanstack/react-query';
-import { ADMIN_CMS } from '@/data/admin/seed';
 import { api } from '@/lib/api';
 import { ApiSiteContent } from '@/types/cms';
 
@@ -30,18 +29,16 @@ export const SpecialOccasions: React.FC<SpecialOccasionProps> = (props) => {
     imageUrl?: string;
   };
 
-  const title = props.title ?? banner?.title ?? ADMIN_CMS.specialOccasion.title;
-  const subtitle = props.subtitle ?? banner?.body ?? ADMIN_CMS.specialOccasion.subtitle;
-  const imageUrl =
-    props.imageUrl ??
-    data.imageUrl ??
-    banner?.image ??
-    ADMIN_CMS.specialOccasion.imageUrl;
-  const active =
-    props.active ??
-    (banner ? Boolean(banner.is_published && (data.active ?? true)) : ADMIN_CMS.specialOccasion.active);
+  // No seed fallback — hide section until CMS publishes a banner.
+  if (!banner && props.active === undefined) return null;
 
-  if (!active) return null;
+  const title = props.title ?? banner?.title ?? '';
+  const subtitle = props.subtitle ?? banner?.body ?? '';
+  const imageUrl = props.imageUrl ?? data.imageUrl ?? banner?.image ?? '';
+  const active =
+    props.active ?? Boolean(banner?.is_published && (data.active ?? true));
+
+  if (!active || !title || !imageUrl) return null;
 
   return (
     <section className="relative w-full max-w-7xl mx-auto py-16 px-4 md:px-12">

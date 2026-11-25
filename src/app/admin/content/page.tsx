@@ -1,11 +1,10 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Image from 'next/image';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
 import { adminInputClass, adminLabelClass } from '@/components/admin/SlideOverForm';
-import { useAdminStore } from '@/context/AdminStoreContext';
 import { api, normalizeError } from '@/lib/api';
 import { ApiSiteContent } from '@/types/cms';
 import { ApiProduct } from '@/types/products';
@@ -14,35 +13,89 @@ import { CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
 
 const MAX_NEW_ARRIVALS = 4;
 
+type ContentDraft = {
+  specialOccasion: {
+    active: boolean;
+    title: string;
+    subtitle: string;
+    imageUrl: string;
+  };
+  newArrivalProductIds: string[];
+};
+
+const emptyDraft = (): ContentDraft => ({
+  specialOccasion: {
+    active: false,
+    title: '',
+    subtitle: '',
+    imageUrl:
+      'https://images.unsplash.com/photo-1584917865442-de89df76afd3?q=80&w=800&auto=format&fit=crop',
+  },
+  newArrivalProductIds: [],
+});
+
+function draftFromServer(contents: ApiSiteContent[] | undefined, productSlugs: Set<string>): ContentDraft {
+  const draft = emptyDraft();
+  if (!contents?.length) return draft;
+
+  const banner =
+    contents.find((c) => c.key === 'special-occasion-banner') ||
+    contents.find((c) => c.section === 'special_occasion');
+  if (banner) {
+    draft.specialOccasion = {
+      active: Boolean(banner.is_published ?? banner.data?.active),
+      title: banner.title || '',
+      subtitle: banner.body || '',
+      imageUrl:
+        (banner.data?.imageUrl as string) ||
+        draft.specialOccasion.imageUrl,
+    };
+  }
+
+  const arrivals =
+    contents.find((c) => c.key === 'new-arrivals') ||
+    contents.find((c) => c.section === 'new_arrivals');
+  const rawIds = (arrivals?.data?.newArrivalProductIds as string[] | undefined) || [];
+  draft.newArrivalProductIds = rawIds.map(String).filter((id) => productSlugs.has(id)).slice(0, MAX_NEW_ARRIVALS);
+  return draft;
+}
+
 export default function AdminContentPage() {
   const queryClient = useQueryClient();
-  const { cms, setCms } = useAdminStore();
-  const [draft, setDraft] = useState(cms);
+  const [draft, setDraft] = useState<ContentDraft>(emptyDraft);
+  const [hydrated, setHydrated] = useState(false);
   const [statusMsg, setStatusMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
 
-  // Fetch live products for new arrivals selector
-  const { data: serverProducts = [] } = useQuery<ApiProduct[]>({
+  const { data: serverProducts = [], isFetched: productsFetched } = useQuery<ApiProduct[]>({
     queryKey: ['admin-products'],
     queryFn: () => api.get<ApiProduct[]>('/products/items/'),
     staleTime: 30 * 1000,
   });
 
-  // Fetch live special occasion content if it exists in backend
-  const { data: serverContent } = useQuery<ApiSiteContent[]>({
+  const { data: serverContent, isFetched: contentFetched } = useQuery<ApiSiteContent[]>({
     queryKey: ['admin-content'],
     queryFn: () => api.get<ApiSiteContent[]>('/cms/content/'),
     staleTime: 30 * 1000,
   });
 
   const products = serverProducts.map((p) => ({
-    id: String(p.id),
+    id: p.slug || String(p.id),
     name: p.name,
     price: typeof p.price === 'string' ? parseFloat(p.price) : p.price,
     image:
       p.images?.[0]?.image ||
       'https://images.unsplash.com/photo-1584917865442-de89df76afd3?q=80&w=800',
   }));
+
+  useEffect(() => {
+    if (hydrated || !contentFetched || !productsFetched || !serverContent) return;
+    const slugSet = new Set(
+      serverProducts.map((p) => p.slug || String(p.id)).filter(Boolean)
+    );
+    setDraft(draftFromServer(serverContent, slugSet));
+    setHydrated(true);
+  }, [serverContent, serverProducts, contentFetched, productsFetched, hydrated]);
 
   const toggleArrival = (productId: string) => {
     setDraft((prev) => {
@@ -63,10 +116,6 @@ export default function AdminContentPage() {
 
   const saveMutation = useMutation({
     mutationFn: async () => {
-      // 1. Update in-memory local admin store
-      setCms(draft);
-
-      // 2. Persist to Backend CMS API
       const bannerPayload = {
         key: 'special-occasion-banner',
         section: 'special_occasion',
@@ -102,20 +151,19 @@ export default function AdminContentPage() {
       }
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['admin-content'] });
+      void queryClient.invalidateQueries({ queryKey: ['admin-content'] });
+      void queryClient.invalidateQueries({ queryKey: ['cms-content'] });
+      setErrorMsg('');
       setStatusMsg('Homepage content updated successfully!');
       setTimeout(() => setStatusMsg(''), 3000);
     },
     onError: (err: unknown) => {
-      // Local state is preserved even if API responds with permission or network issue
-      setStatusMsg('Saved locally in admin context.');
-      setTimeout(() => setStatusMsg(''), 3000);
+      setStatusMsg('');
+      setErrorMsg(normalizeError(err));
     },
   });
 
-  const selectedProducts = products.filter((p) =>
-    draft.newArrivalProductIds.includes(p.id)
-  );
+  const selectedProducts = products.filter((p) => draft.newArrivalProductIds.includes(p.id));
 
   return (
     <div>
@@ -126,7 +174,10 @@ export default function AdminContentPage() {
           <button
             type="button"
             disabled={saveMutation.isPending}
-            onClick={() => saveMutation.mutate()}
+            onClick={() => {
+              setErrorMsg('');
+              saveMutation.mutate();
+            }}
             className="px-6 py-3 rounded-full bg-[#B85D43] text-white text-[10px] uppercase tracking-widest font-bold hover:bg-[#9c4d37] transition-colors flex items-center gap-2 disabled:opacity-50"
           >
             {saveMutation.isPending ? (
@@ -161,7 +212,6 @@ export default function AdminContentPage() {
       )}
 
       <div className="space-y-8">
-        {/* Special Occasion */}
         <div className="rounded-[28px] border border-[#EFEBE4] bg-[#FDFBF7] p-6 sm:p-8 space-y-6">
           <div className="flex items-center justify-between gap-3 pb-4 border-b border-[#EFEBE4]">
             <div>
@@ -265,7 +315,6 @@ export default function AdminContentPage() {
           </div>
         </div>
 
-        {/* New Arrivals */}
         <div className="rounded-[28px] border border-[#EFEBE4] bg-[#FDFBF7] p-6 sm:p-8 space-y-6">
           <div className="pb-4 border-b border-[#EFEBE4]">
             <p className="font-mono text-xs font-bold tracking-widest uppercase text-[#2C302E]">
