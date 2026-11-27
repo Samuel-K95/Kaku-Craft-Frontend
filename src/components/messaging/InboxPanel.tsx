@@ -40,7 +40,12 @@ export const InboxPanel: React.FC<{
     const token = getStoredTokens()?.access;
     if (!token) return;
 
-    const ws = new WebSocket(`${WS_BASE}/chat/${activeId}/?token=${encodeURIComponent(token)}`);
+    // Prefer Sec-WebSocket-Protocol so the JWT is not stored in query/logs.
+    // Middleware still accepts ?token= as a fallback for older clients.
+    const ws = new WebSocket(`${WS_BASE}/chat/${activeId}/`, [
+      'kaku-jwt',
+      encodeURIComponent(token),
+    ]);
     wsRef.current = ws;
     ws.onmessage = (event) => {
       try {
@@ -55,6 +60,8 @@ export const InboxPanel: React.FC<{
         // ignore non-json
       }
     };
+    // Mark conversation read when opened by admin/customer.
+    void api.post(`/messaging/conversations/${activeId}/read/`).catch(() => undefined);
     return () => {
       ws.close();
       wsRef.current = null;
@@ -82,12 +89,13 @@ export const InboxPanel: React.FC<{
     mutationFn: () =>
       api.post<ApiMessage>(`/messaging/conversations/${activeId}/messages/`, { body }),
     onSuccess: (msg) => {
-      setLiveMessages((prev) => [...prev, msg]);
+      // Persist via REST only. WS is for live fan-out of server-created messages.
+      setLiveMessages((prev) => {
+        if (prev.some((m) => m.id === msg.id)) return prev;
+        return [...prev, msg];
+      });
       setBody('');
       void queryClient.invalidateQueries({ queryKey: ['conversations'] });
-      if (wsRef.current?.readyState === WebSocket.OPEN) {
-        wsRef.current.send(JSON.stringify({ body: msg.body }));
-      }
     },
     onError: (err) => setError(normalizeError(err)),
   });
