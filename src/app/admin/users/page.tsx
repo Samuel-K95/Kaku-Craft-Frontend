@@ -11,8 +11,17 @@ import { useAuth } from '@/context/AuthContext';
 import { api, normalizeError } from '@/lib/api';
 import { ApiManagedUser } from '@/types/discounts';
 
-const ROLE_LADDER = ['customer', 'expert', 'admin', 'super_admin'] as const;
+const ROLE_LADDER = ['customer', 'expert', 'admin', 'super_admin', 'system_admin'] as const;
 type LadderRole = (typeof ROLE_LADDER)[number];
+
+const ROLE_RANK: Record<string, number> = {
+  user: 0,
+  customer: 0,
+  expert: 1,
+  admin: 2,
+  super_admin: 3,
+  system_admin: 4,
+};
 
 function normalizeRole(role: string): string {
   const r = role.toLowerCase();
@@ -27,11 +36,27 @@ function displayRole(role: string): 'ADMIN' | 'EXPERT' | 'USER' {
   return 'USER';
 }
 
-function nextRole(role: string): LadderRole | null {
+function actorMaxAssignable(actorRole?: string | null): LadderRole {
+  const r = normalizeRole(actorRole || '');
+  if (r === 'system_admin') return 'super_admin'; // system_admin assign via dedicated ops, not UI ladder
+  if (r === 'super_admin') return 'admin';
+  return 'expert';
+}
+
+function canModifyTarget(actorRole: string | null | undefined, targetRole: string): boolean {
+  const actorRank = ROLE_RANK[normalizeRole(actorRole || '')] ?? -1;
+  const targetRank = ROLE_RANK[normalizeRole(targetRole)] ?? -1;
+  return actorRank > targetRank;
+}
+
+function nextRole(role: string, actorRole?: string | null): LadderRole | null {
   const r = normalizeRole(role) as LadderRole;
   const idx = ROLE_LADDER.indexOf(r);
   if (idx < 0 || idx >= ROLE_LADDER.length - 1) return null;
-  return ROLE_LADDER[idx + 1];
+  const candidate = ROLE_LADDER[idx + 1];
+  const max = actorMaxAssignable(actorRole);
+  if (ROLE_RANK[candidate] > ROLE_RANK[max]) return null;
+  return candidate;
 }
 
 function prevRole(role: string): LadderRole | null {
@@ -143,10 +168,12 @@ export default function AdminUsersPage() {
                 </tr>
               )}
               {filtered.map((u) => {
-                const canPromote =
-                  !!nextRole(u.role) && String(u.id) !== String(currentAdmin?.id);
-                const canDemote =
-                  !!prevRole(u.role) && String(u.id) !== String(currentAdmin?.id);
+                const isSelf = String(u.id) === String(currentAdmin?.id);
+                const allowedTarget = canModifyTarget(currentAdmin?.role, u.role);
+                const promoteTo = nextRole(u.role, currentAdmin?.role);
+                const demoteTo = prevRole(u.role);
+                const canPromote = !isSelf && allowedTarget && !!promoteTo;
+                const canDemote = !isSelf && allowedTarget && !!demoteTo;
                 return (
                   <tr key={u.id} className="border-b border-[#EFEBE4]/70 last:border-0">
                     <td className="px-6 py-4">
@@ -170,7 +197,12 @@ export default function AdminUsersPage() {
                       </div>
                     </td>
                     <td className="px-6 py-4">
-                      <RoleBadge role={displayRole(u.role)} />
+                      <div className="space-y-1">
+                        <RoleBadge role={displayRole(u.role)} />
+                        <p className="font-mono text-[10px] uppercase tracking-widest text-[#2C302E]/40">
+                          {normalizeRole(u.role)}
+                        </p>
+                      </div>
                     </td>
                     <td className="px-6 py-4 hidden md:table-cell text-xs font-medium text-[#2C302E]/60">
                       {new Date(u.date_joined).toLocaleDateString()}
@@ -181,12 +213,11 @@ export default function AdminUsersPage() {
                           type="button"
                           disabled={!canPromote}
                           onClick={() => {
-                            const role = nextRole(u.role);
-                            if (!role) return;
+                            if (!promoteTo) return;
                             setPending({
                               user: u,
-                              role,
-                              action: `promote ${u.full_name} to ${role}`,
+                              role: promoteTo,
+                              action: `promote ${u.full_name} to ${promoteTo}`,
                             });
                           }}
                           className="inline-flex items-center gap-1 px-3 py-2 rounded-full text-[10px] uppercase tracking-widest font-bold border border-[#2C302E]/10 disabled:opacity-30 hover:bg-[#EFEBE4] transition-colors"
@@ -198,12 +229,11 @@ export default function AdminUsersPage() {
                           type="button"
                           disabled={!canDemote}
                           onClick={() => {
-                            const role = prevRole(u.role);
-                            if (!role) return;
+                            if (!demoteTo) return;
                             setPending({
                               user: u,
-                              role,
-                              action: `demote ${u.full_name} to ${role}`,
+                              role: demoteTo,
+                              action: `demote ${u.full_name} to ${demoteTo}`,
                             });
                           }}
                           className="inline-flex items-center gap-1 px-3 py-2 rounded-full text-[10px] uppercase tracking-widest font-bold border border-[#2C302E]/10 disabled:opacity-30 hover:bg-[#EFEBE4] transition-colors"

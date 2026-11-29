@@ -157,7 +157,7 @@ export default function AdminDiscountsPage() {
                     </span>
                   </div>
                   <p className="font-mono text-sm font-bold text-[#B85D43]">
-                    {d.discount_type === 'percent' ? `${valueNum}% off` : `$${valueNum} off`}
+                    {d.discount_type === 'percent' ? `${valueNum}% off` : `${valueNum} ETB off`}
                   </p>
                   <p className="text-xs font-medium text-[#2C302E]/60">
                     {applies} · {new Date(d.starts_at).toLocaleDateString()} –{' '}
@@ -253,7 +253,7 @@ export default function AdminDiscountsPage() {
                   }
                 >
                   <option value="percent">Percent %</option>
-                  <option value="amount">Fixed $</option>
+                  <option value="amount">Fixed ETB</option>
                 </select>
               </div>
               <div className="space-y-2">

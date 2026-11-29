@@ -12,11 +12,40 @@ import { api } from '@/lib/api';
 import { ApiOrder } from '@/types/orders';
 import { ApiProduct } from '@/types/products';
 import { OrderStatus } from '@/types';
+import { formatEtb } from '@/lib/money';
+
+type AnalyticsPayload = {
+  totals: {
+    orders: number;
+    completed_orders: number;
+    revenue: string;
+    pending_custom_orders: number;
+  };
+};
 
 export default function AdminOverviewPage() {
   const [period, setPeriod] = useState<PeriodKey>('1m');
   const [customFrom, setCustomFrom] = useState('');
   const [customTo, setCustomTo] = useState('');
+
+  const { from, to } = getPeriodRange(period, customFrom, customTo);
+  const analyticsParams = useMemo(() => {
+    if (period === '7d') return 'range=weekly';
+    if (period === '1m') return 'range=monthly';
+    if (period === '3m') {
+      return `start=${from.toISOString().slice(0, 10)}&end=${to.toISOString().slice(0, 10)}`;
+    }
+    if (period === 'custom' && customFrom && customTo) {
+      return `start=${customFrom}&end=${customTo}`;
+    }
+    return 'range=monthly';
+  }, [period, customFrom, customTo, from, to]);
+
+  const { data: analytics, isLoading: analyticsLoading } = useQuery<AnalyticsPayload>({
+    queryKey: ['admin-analytics', analyticsParams],
+    queryFn: () => api.get<AnalyticsPayload>(`/cms/analytics/?${analyticsParams}`),
+    staleTime: 30 * 1000,
+  });
 
   const { data: orders = [], isLoading: ordersLoading } = useQuery<ApiOrder[]>({
     queryKey: ['admin-orders'],
@@ -32,44 +61,40 @@ export default function AdminOverviewPage() {
 
   const { data: experts = [] } = useQuery({
     queryKey: ['admin-experts'],
-    queryFn: () =>
-      api.get<{ id: number }[]>('/users/manage/?role=expert'),
+    queryFn: () => api.get<{ id: number }[]>('/users/manage/?role=expert'),
   });
-
-  const { from, to } = getPeriodRange(period, customFrom, customTo);
 
   const filteredOrders = useMemo(
     () =>
       orders.filter((o) => {
-        const dateStr = 'created_at' in o ? (o as ApiOrder).created_at : (o as { createdAt: string }).createdAt;
-        const d = new Date(dateStr);
+        const d = new Date(o.created_at);
         return d >= from && d <= to;
       }),
     [orders, from, to]
   );
 
-  const totalSales = filteredOrders.reduce((s, o) => {
-    const val = 'total_price' in o ? parseFloat((o as ApiOrder).total_price) : (o as { totalPrice: number }).totalPrice;
-    return s + (isNaN(val) ? 0 : val);
-  }, 0);
-
   const deposits = filteredOrders.reduce((s, o) => {
-    const val = 'amount_paid' in o ? parseFloat((o as ApiOrder).amount_paid) : (o as { amountPaid: number }).amountPaid;
-    return s + (isNaN(val) ? 0 : val);
+    const val = parseFloat(o.amount_paid);
+    return s + (Number.isNaN(val) ? 0 : val);
   }, 0);
 
-  const activeOrdersCount = filteredOrders.filter((o) =>
+  const activeOrdersCount = orders.filter((o) =>
     ['payment_verified', 'in_progress'].includes(o.status)
   ).length;
 
-  // Determine low stock or out of stock items
   const lowStockItems = useMemo(() => {
     return serverProducts
-      .filter((p) => p.status === 'out_of_stock' || !p.is_active)
+      .filter((p) => {
+        const qty = typeof p.stock_quantity === 'number' ? p.stock_quantity : 0;
+        return p.status === 'out_of_stock' || qty <= 2;
+      })
       .map((p) => ({
         id: String(p.id),
         name: p.name,
-        stockNote: p.status === 'out_of_stock' ? 'Out of stock' : 'Inactive',
+        stockNote:
+          p.status === 'out_of_stock' || (p.stock_quantity ?? 0) <= 0
+            ? 'Out of stock'
+            : `Stock: ${p.stock_quantity}`,
       }));
   }, [serverProducts]);
 
@@ -90,7 +115,8 @@ export default function AdminOverviewPage() {
     ['pending_payment', 'payment_submitted'].includes(o.status)
   );
 
-  const isLoading = ordersLoading && productsLoading && orders.length === 0;
+  const revenue = parseFloat(analytics?.totals.revenue || '0') || 0;
+  const isLoading = (analyticsLoading || ordersLoading || productsLoading) && !analytics;
 
   return (
     <div>
@@ -117,27 +143,31 @@ export default function AdminOverviewPage() {
         <>
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-8">
             <StatCard
-              label="Total Sales"
-              value={`$${totalSales.toFixed(0)}`}
-              hint={`${filteredOrders.length} orders in period`}
+              label="Completed Revenue"
+              value={formatEtb(revenue)}
+              hint={`${analytics?.totals.completed_orders ?? 0} completed · ${analytics?.totals.orders ?? filteredOrders.length} orders`}
               icon={DollarSign}
             />
             <StatCard
               label="Deposits Received"
-              value={`$${deposits.toFixed(0)}`}
-              hint="Prepayments collected"
+              value={formatEtb(deposits)}
+              hint="Amount paid on orders in period"
               icon={ShoppingBag}
             />
             <StatCard
               label="Active Orders"
               value={String(activeOrdersCount)}
-              hint="Verified or in progress"
+              hint="Verified or in progress (open)"
               icon={Clock}
             />
             <StatCard
               label="Low / Out of Stock"
               value={String(lowStockItems.length)}
-              hint="Requires replenishment"
+              hint={
+                analytics?.totals.pending_custom_orders
+                  ? `${analytics.totals.pending_custom_orders} custom pending review`
+                  : 'Stock ≤ 2 or out of stock'
+              }
               icon={Package}
             />
           </div>
@@ -166,6 +196,9 @@ export default function AdminOverviewPage() {
               </div>
               <p className="mt-6 text-xs font-medium text-[#2C302E]/50">
                 {experts.length} experts · {activeProductsCount} active products
+                {analytics?.totals.pending_custom_orders
+                  ? ` · ${analytics.totals.pending_custom_orders} custom pending`
+                  : ''}
               </p>
             </div>
 
@@ -179,28 +212,22 @@ export default function AdminOverviewPage() {
                 {needsAttention.length === 0 && (
                   <p className="text-sm font-medium text-[#2C302E]/50">All clear for now.</p>
                 )}
-                {needsAttention.map((order) => {
-                  const orderId = order.id;
-                  const paid = 'amount_paid' in order ? order.amount_paid : (order as { amountPaid: number }).amountPaid;
-                  const total = 'total_price' in order ? order.total_price : (order as { totalPrice: number }).totalPrice;
-
-                  return (
-                    <div
-                      key={orderId}
-                      className="flex items-center justify-between gap-3 p-4 rounded-2xl bg-[#EFEBE4]/50 border border-[#EFEBE4]"
-                    >
-                      <div>
-                        <p className="font-mono text-xs font-bold uppercase tracking-widest">
-                          #{orderId}
-                        </p>
-                        <p className="text-xs font-medium text-[#2C302E]/50 mt-1">
-                          ${paid} paid of ${total}
-                        </p>
-                      </div>
-                      <StatusBadge status={order.status as OrderStatus} />
+                {needsAttention.map((order) => (
+                  <div
+                    key={order.id}
+                    className="flex items-center justify-between gap-3 p-4 rounded-2xl bg-[#EFEBE4]/50 border border-[#EFEBE4]"
+                  >
+                    <div>
+                      <p className="font-mono text-xs font-bold uppercase tracking-widest">
+                        #{order.id}
+                      </p>
+                      <p className="text-xs font-medium text-[#2C302E]/50 mt-1">
+                        {formatEtb(order.amount_paid)} paid of {formatEtb(order.total_price)}
+                      </p>
                     </div>
-                  );
-                })}
+                    <StatusBadge status={order.status as OrderStatus} />
+                  </div>
+                ))}
               </div>
 
               {lowStockItems.length > 0 && (

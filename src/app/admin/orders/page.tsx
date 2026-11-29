@@ -1,22 +1,17 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
-import Image from 'next/image';
+import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Check, X, Eye, FileText, AlertCircle, Clock, CheckCircle2, Scissors } from 'lucide-react';
+import { Check, X, Eye } from 'lucide-react';
 import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
 import { StatusBadge } from '@/components/admin/StatusBadge';
 import { adminInputClass, adminLabelClass } from '@/components/admin/SlideOverForm';
 import { api, normalizeError } from '@/lib/api';
 import { ApiOrder, ApiPaymentProof } from '@/types/orders';
-import {
-  fulfillmentLabel,
-  IN_STOCK_MAX_DAYS,
-  IN_STOCK_MIN_DAYS,
-} from '@/lib/stock';
-import { FulfillmentType, OrderStatus } from '@/types';
+import { OrderStatus } from '@/types';
+import { formatEtb } from '@/lib/money';
 
-const STATUS_FILTERS: { id: OrderStatus | 'all'; label: string }[] = [
+const STATUS_FILTERS: { id: OrderStatus | 'all' | 'cancelled'; label: string }[] = [
   { id: 'all', label: 'All Status' },
   { id: 'pending_payment', label: 'Pending Payment' },
   { id: 'payment_submitted', label: 'Payment Submitted' },
@@ -24,15 +19,19 @@ const STATUS_FILTERS: { id: OrderStatus | 'all'; label: string }[] = [
   { id: 'in_progress', label: 'In Progress' },
   { id: 'delivered', label: 'Delivered' },
   { id: 'completed', label: 'Completed' },
+  { id: 'cancelled', label: 'Cancelled' },
 ];
+
+const TERMINAL = new Set(['completed', 'cancelled']);
 
 export default function AdminOrdersPage() {
   const queryClient = useQueryClient();
-  const [statusFilter, setStatusFilter] = useState<OrderStatus | 'all'>('all');
+  const [statusFilter, setStatusFilter] = useState<OrderStatus | 'all' | 'cancelled'>('all');
   const [reviewProof, setReviewProof] = useState<{ order: ApiOrder; proof: ApiPaymentProof } | null>(null);
   const [adminNote, setAdminNote] = useState('');
   const [reviewLoading, setReviewLoading] = useState(false);
   const [reviewError, setReviewError] = useState('');
+  const [actionError, setActionError] = useState('');
 
   const { data: orders = [], isLoading } = useQuery<ApiOrder[]>({
     queryKey: ['admin-orders'],
@@ -48,10 +47,13 @@ export default function AdminOrdersPage() {
   const assignMutation = useMutation({
     mutationFn: (vars: { orderId: number; expertId: number }) =>
       api.post(`/orders/${vars.orderId}/assign-expert/`, { expert_id: vars.expertId }),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['admin-orders'] }),
+    onSuccess: () => {
+      setActionError('');
+      void queryClient.invalidateQueries({ queryKey: ['admin-orders'] });
+    },
+    onError: (err) => setActionError(normalizeError(err)),
   });
 
-  // Approve / Reject Proof Mutation
   const reviewMutation = useMutation({
     mutationFn: (vars: { proofId: number; approve: boolean; adminNote: string }) =>
       api.post(`/orders/payment-proofs/${vars.proofId}/review/`, {
@@ -65,15 +67,16 @@ export default function AdminOrdersPage() {
     },
   });
 
-  // Manual Status Transition Mutation
   const statusMutation = useMutation({
     mutationFn: (vars: { orderId: number; status: string }) =>
       api.post(`/orders/${vars.orderId}/status/`, {
         status: vars.status,
       }),
     onSuccess: () => {
+      setActionError('');
       void queryClient.invalidateQueries({ queryKey: ['admin-orders'] });
     },
+    onError: (err) => setActionError(normalizeError(err)),
   });
 
   const filtered = orders.filter((o) => {
@@ -99,19 +102,33 @@ export default function AdminOrdersPage() {
     }
   };
 
-  const handleNextStatus = (order: ApiOrder) => {
-    let nextStatus = '';
-    if (order.status === 'payment_verified' && order.has_minimum_deposit) {
-      nextStatus = 'in_progress';
-    } else if (order.status === 'in_progress') {
-      nextStatus = 'delivered';
-    } else if (order.status === 'delivered' && order.is_fully_paid) {
-      nextStatus = 'completed';
-    }
+  const handleStatus = (order: ApiOrder, nextStatus: string) => {
+    void statusMutation.mutateAsync({ orderId: order.id, status: nextStatus });
+  };
 
-    if (nextStatus) {
-      void statusMutation.mutateAsync({ orderId: order.id, status: nextStatus });
+  const nextActions = (order: ApiOrder): { label: string; status: string }[] => {
+    const actions: { label: string; status: string }[] = [];
+    if (order.status === 'payment_verified' && order.has_minimum_deposit) {
+      actions.push({ label: 'Start Production', status: 'in_progress' });
     }
+    if (order.status === 'in_progress') {
+      actions.push({ label: 'Mark Delivered', status: 'delivered' });
+    }
+    if (order.status === 'delivered' && !order.is_fully_paid) {
+      // Completion auto-runs when fully paid on deliver; only show when still open.
+      actions.push({ label: 'Complete Order', status: 'completed' });
+    }
+    if (order.status === 'delivered' && order.is_fully_paid) {
+      actions.push({ label: 'Complete Order', status: 'completed' });
+    }
+    if (
+      ['pending_payment', 'payment_submitted', 'payment_verified', 'in_progress'].includes(
+        order.status
+      )
+    ) {
+      actions.push({ label: 'Cancel Order', status: 'cancelled' });
+    }
+    return actions;
   };
 
   return (
@@ -147,6 +164,12 @@ export default function AdminOrdersPage() {
         <p className="text-sm text-[#2C302E]/60 animate-pulse mb-4">Syncing live orders...</p>
       )}
 
+      {actionError && (
+        <div className="mb-4 rounded-2xl bg-[#B85D43]/10 border border-[#B85D43]/20 px-4 py-3 text-xs font-medium text-[#B85D43]">
+          {actionError}
+        </div>
+      )}
+
       {/* Orders List */}
       <div className="space-y-4">
         {filtered.length === 0 && (
@@ -157,6 +180,8 @@ export default function AdminOrdersPage() {
 
         {filtered.map((order) => {
           const pendingProof = order.payment_proofs?.find((p) => p.status === 'pending');
+          const isTerminal = TERMINAL.has(order.status);
+          const actions = nextActions(order);
 
           return (
             <div
@@ -178,31 +203,30 @@ export default function AdminOrdersPage() {
                 </div>
               </div>
 
-              <div className="mb-5 flex flex-col sm:flex-row sm:items-center gap-3">
-                <label className="text-[10px] uppercase tracking-widest font-bold text-[#2C302E]/50">
-                  Assign expert
-                </label>
-                <select
-                  className={`${adminInputClass} max-w-xs`}
-                  value={order.assigned_expert ?? ''}
-                  onChange={(e) => {
-                    const expertId = Number(e.target.value);
-                    if (!expertId) return;
-                    assignMutation.mutate({ orderId: order.id, expertId });
-                  }}
-                >
-                  <option value="">
-                    {order.assigned_expert_name
-                      ? `Current: ${order.assigned_expert_name}`
-                      : 'Select expert…'}
-                  </option>
-                  {experts.map((ex) => (
-                    <option key={ex.id} value={ex.id}>
-                      {ex.full_name}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              {!isTerminal && (
+                <div className="mb-5 flex flex-col sm:flex-row sm:items-center gap-3">
+                  <label className="text-[10px] uppercase tracking-widest font-bold text-[#2C302E]/50">
+                    Assign expert
+                  </label>
+                  <select
+                    className={`${adminInputClass} max-w-xs`}
+                    value={order.assigned_expert ?? ''}
+                    onChange={(e) => {
+                      const expertId = Number(e.target.value);
+                      if (!expertId) return;
+                      assignMutation.mutate({ orderId: order.id, expertId });
+                    }}
+                  >
+                    <option value="">Select expert…</option>
+                    {experts.map((ex) => (
+                      <option key={ex.id} value={ex.id}>
+                        {ex.full_name}
+                        {order.assigned_expert === ex.id ? ' (current)' : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
               {/* Line Items */}
               <div className="space-y-2 mb-5">
@@ -217,7 +241,7 @@ export default function AdminOrdersPage() {
                     </div>
                     <div className="flex items-center gap-3 shrink-0">
                       <span className="font-mono font-bold">
-                        ${parseFloat(item.line_total || '0').toFixed(2)}
+                        {formatEtb(item.line_total || '0')}
                       </span>
                     </div>
                   </div>
@@ -229,19 +253,19 @@ export default function AdminOrdersPage() {
                 <div className="rounded-2xl bg-[#EFEBE4]/50 border border-[#EFEBE4] p-4">
                   <p className={adminLabelClass}>Total Price</p>
                   <p className="font-mono font-bold text-lg mt-1 text-[#2C302E]">
-                    ${parseFloat(order.total_price || '0').toFixed(2)}
+                    {formatEtb(order.total_price || '0')}
                   </p>
                 </div>
                 <div className="rounded-2xl bg-[#EFEBE4]/50 border border-[#EFEBE4] p-4">
                   <p className={adminLabelClass}>Amount Paid</p>
                   <p className="font-mono font-bold text-lg mt-1 text-[#52796F]">
-                    ${parseFloat(order.amount_paid || '0').toFixed(2)}
+                    {formatEtb(order.amount_paid || '0')}
                   </p>
                 </div>
                 <div className="rounded-2xl bg-[#EFEBE4]/50 border border-[#EFEBE4] p-4">
                   <p className={adminLabelClass}>Remaining Balance</p>
                   <p className="font-mono font-bold text-lg mt-1 text-[#B85D43]">
-                    ${parseFloat(order.remaining_amount || '0').toFixed(2)}
+                    {formatEtb(order.remaining_amount || '0')}
                   </p>
                 </div>
               </div>
@@ -255,39 +279,24 @@ export default function AdminOrdersPage() {
                     className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#B85D43] text-white text-[10px] uppercase tracking-widest font-bold hover:bg-[#9c4d37] transition-colors shadow-sm"
                   >
                     <Eye className="w-3.5 h-3.5" />
-                    Review Pending Proof (${parseFloat(pendingProof.amount).toFixed(2)})
+                    Review Pending Proof ({formatEtb(pendingProof.amount)})
                   </button>
                 )}
 
-                {order.status === 'payment_verified' && order.has_minimum_deposit && (
+                {actions.map((action) => (
                   <button
+                    key={action.status}
                     type="button"
-                    onClick={() => handleNextStatus(order)}
-                    className="px-5 py-2.5 rounded-full bg-[#52796F] text-white text-[10px] uppercase tracking-widest font-bold hover:bg-[#43645c] transition-colors"
+                    onClick={() => handleStatus(order, action.status)}
+                    className={`px-5 py-2.5 rounded-full text-white text-[10px] uppercase tracking-widest font-bold transition-colors ${
+                      action.status === 'cancelled'
+                        ? 'bg-[#B85D43] hover:bg-[#9c4d37]'
+                        : 'bg-[#52796F] hover:bg-[#43645c]'
+                    }`}
                   >
-                    Start Production (Deposit Verified)
+                    {action.label}
                   </button>
-                )}
-
-                {order.status === 'in_progress' && (
-                  <button
-                    type="button"
-                    onClick={() => handleNextStatus(order)}
-                    className="px-5 py-2.5 rounded-full bg-[#2C302E] text-white text-[10px] uppercase tracking-widest font-bold hover:bg-[#1a1c1b] transition-colors"
-                  >
-                    Mark Delivered
-                  </button>
-                )}
-
-                {order.status === 'delivered' && order.is_fully_paid && (
-                  <button
-                    type="button"
-                    onClick={() => handleNextStatus(order)}
-                    className="px-5 py-2.5 rounded-full bg-[#52796F] text-white text-[10px] uppercase tracking-widest font-bold hover:bg-[#43645c] transition-colors"
-                  >
-                    Complete Order
-                  </button>
-                )}
+                ))}
               </div>
             </div>
           );
@@ -319,14 +328,14 @@ export default function AdminOrdersPage() {
               </div>
             )}
 
-            {/* Receipt Image Display */}
+            {/* Receipt Image Display — plain img so staging/Cloudinary hosts work without next/image allowlist gaps */}
             <div className="relative aspect-[4/3] w-full rounded-2xl overflow-hidden bg-[#EFEBE4] border border-[#2C302E]/10">
               {reviewProof.proof.image ? (
-                <Image
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
                   src={reviewProof.proof.image}
                   alt="Customer Payment Receipt"
-                  fill
-                  className="object-contain"
+                  className="absolute inset-0 h-full w-full object-contain"
                 />
               ) : (
                 <div className="w-full h-full flex items-center justify-center text-xs font-mono text-[#2C302E]/40">
@@ -339,7 +348,7 @@ export default function AdminOrdersPage() {
               <div className="flex justify-between font-mono text-sm">
                 <span className="text-[#2C302E]/60">Claimed Amount:</span>
                 <span className="font-bold text-[#B85D43]">
-                  ${parseFloat(reviewProof.proof.amount).toFixed(2)}
+                  {formatEtb(reviewProof.proof.amount)}
                 </span>
               </div>
               <div className="flex justify-between font-mono text-sm">

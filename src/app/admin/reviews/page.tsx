@@ -61,20 +61,33 @@ export default function AdminReviewsPage() {
             </div>
             <p className="text-sm text-[#2C302E]/80">{r.comment}</p>
             <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => moderate.mutate({ id: r.id, is_approved: true, is_flagged: false })}
-                className="px-4 py-2 rounded-full bg-[#52796F] text-white text-[10px] uppercase tracking-widest font-bold"
-              >
-                Approve
-              </button>
-              <button
-                type="button"
-                onClick={() => moderate.mutate({ id: r.id, is_approved: false, is_flagged: true })}
-                className="px-4 py-2 rounded-full border border-[#B85D43]/30 text-[#B85D43] text-[10px] uppercase tracking-widest font-bold"
-              >
-                Flag
-              </button>
+              {!r.is_approved && (
+                <button
+                  type="button"
+                  onClick={() => moderate.mutate({ id: r.id, is_approved: true, is_flagged: false })}
+                  className="px-4 py-2 rounded-full bg-[#52796F] text-white text-[10px] uppercase tracking-widest font-bold"
+                >
+                  Approve
+                </button>
+              )}
+              {!r.is_flagged && (
+                <button
+                  type="button"
+                  onClick={() => moderate.mutate({ id: r.id, is_approved: false, is_flagged: true })}
+                  className="px-4 py-2 rounded-full border border-[#B85D43]/30 text-[#B85D43] text-[10px] uppercase tracking-widest font-bold"
+                >
+                  Flag
+                </button>
+              )}
+              {r.is_flagged && (
+                <button
+                  type="button"
+                  onClick={() => moderate.mutate({ id: r.id, is_flagged: false })}
+                  className="px-4 py-2 rounded-full border border-[#2C302E]/15 text-[10px] uppercase tracking-widest font-bold"
+                >
+                  Unflag
+                </button>
+              )}
             </div>
           </div>
         ))}

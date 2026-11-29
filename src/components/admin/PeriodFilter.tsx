@@ -81,7 +81,11 @@ export function getPeriodRange(
   } else if (key === '3m') {
     from.setMonth(from.getMonth() - 3);
   } else if (key === 'custom' && customFrom && customTo) {
-    return { from: new Date(customFrom), to: new Date(customTo) };
+    const customStart = new Date(customFrom);
+    customStart.setHours(0, 0, 0, 0);
+    const customEnd = new Date(customTo);
+    customEnd.setHours(23, 59, 59, 999);
+    return { from: customStart, to: customEnd };
   } else {
     // default 1 month
     from.setMonth(from.getMonth() - 1);

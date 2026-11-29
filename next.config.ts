@@ -33,6 +33,12 @@ const nextConfig: NextConfig = {
         port: '8000',
         pathname: '/media/**',
       },
+      {
+        protocol: 'https',
+        hostname: 'kaku-craft-backend.onrender.com',
+        port: '',
+        pathname: '/**',
+      },
     ],
   },
   async headers() {
