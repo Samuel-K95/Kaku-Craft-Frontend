@@ -80,6 +80,9 @@ export interface ApiCustomOrderPaymentProof {
 
 export interface ApiCustomOrder {
   id: number;
+  customer_id?: number;
+  customer_email?: string;
+  customer_name?: string;
   reference_image?: string | null;
   description: string;
   quoted_price?: string | null;

@@ -39,13 +39,27 @@ function SignInForm() {
       return;
     }
     const next = safeNextPath(searchParams.get('next'));
+    const roleDefault = isAdminUser(result.user)
+      ? '/admin'
+      : isExpertUser(result.user)
+        ? '/expert'
+        : '/account';
+
     if (next) {
+      const needsAdmin = next.startsWith('/admin');
+      const needsExpert = next.startsWith('/expert');
+      if (needsAdmin && !isAdminUser(result.user)) {
+        router.push(roleDefault);
+        return;
+      }
+      if (needsExpert && !(isExpertUser(result.user) || isAdminUser(result.user))) {
+        router.push(roleDefault);
+        return;
+      }
       router.push(next);
       return;
     }
-    if (isAdminUser(result.user)) router.push('/admin');
-    else if (isExpertUser(result.user)) router.push('/expert');
-    else router.push('/account');
+    router.push(roleDefault);
   };
 
   return (

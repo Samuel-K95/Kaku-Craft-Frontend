@@ -244,12 +244,20 @@ export default function AdminOverviewPage() {
                 </div>
               )}
 
-              <Link
-                href="/admin/orders"
-                className="inline-flex text-[10px] uppercase tracking-widest font-bold text-[#B85D43] hover:underline"
-              >
-                Open Orders →
-              </Link>
+              <div className="flex flex-wrap gap-4">
+                <Link
+                  href="/admin/orders"
+                  className="inline-flex text-[10px] uppercase tracking-widest font-bold text-[#B85D43] hover:underline"
+                >
+                  Open Orders →
+                </Link>
+                <Link
+                  href="/admin/custom-orders"
+                  className="inline-flex text-[10px] uppercase tracking-widest font-bold text-[#B85D43] hover:underline"
+                >
+                  Custom Orders →
+                </Link>
+              </div>
             </div>
           </div>
         </>

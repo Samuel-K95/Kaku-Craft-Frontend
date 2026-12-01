@@ -4,11 +4,13 @@ import React from 'react';
 import { AdminStoreProvider } from '@/context/AdminStoreContext';
 import { AdminSidebar } from '@/components/admin/AdminSidebar';
 import { RoleGate } from '@/components/auth/RoleGate';
+import { ImpersonationBanner } from '@/components/auth/ImpersonationBanner';
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   return (
     <RoleGate mode="admin">
       <AdminStoreProvider>
+        <ImpersonationBanner />
         <main className="relative min-h-screen py-16 px-4 md:px-8 lg:px-12 bg-[#FDFBF7]/70 backdrop-blur-sm text-[#2C302E] select-none">
           <div className="max-w-7xl mx-auto relative z-10">
             <div className="mb-10 space-y-2">

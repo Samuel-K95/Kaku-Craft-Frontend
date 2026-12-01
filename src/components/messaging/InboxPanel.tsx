@@ -11,8 +11,9 @@ const WS_BASE = WS_BASE_URL;
 
 export const InboxPanel: React.FC<{
   allowCreate?: boolean;
+  allowClose?: boolean;
   linkedOrderId?: number;
-}> = ({ allowCreate = true, linkedOrderId }) => {
+}> = ({ allowCreate = true, allowClose = false, linkedOrderId }) => {
   const queryClient = useQueryClient();
   const [activeId, setActiveId] = useState<number | null>(null);
   const [body, setBody] = useState('');
@@ -100,6 +101,14 @@ export const InboxPanel: React.FC<{
     onError: (err) => setError(normalizeError(err)),
   });
 
+  const closeMutation = useMutation({
+    mutationFn: () => api.post(`/messaging/conversations/${activeId}/close/`),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['conversations'] });
+    },
+    onError: (err) => setError(normalizeError(err)),
+  });
+
   return (
     <div className="grid grid-cols-1 lg:grid-cols-[280px_1fr] gap-4 min-h-[420px]">
       <div className="rounded-[24px] border border-[#EFEBE4] bg-[#FDFBF7] overflow-hidden">
@@ -163,12 +172,24 @@ export const InboxPanel: React.FC<{
         )}
         {active && (
           <>
-            <div className="px-5 py-4 border-b border-[#EFEBE4]">
-              <p className="font-serif text-xl font-bold">{active.subject || `Thread #${active.id}`}</p>
-              {active.is_closed && (
-                <p className="text-[10px] uppercase tracking-widest font-bold text-[#B85D43] mt-1">
-                  Closed
-                </p>
+            <div className="px-5 py-4 border-b border-[#EFEBE4] flex items-start justify-between gap-3">
+              <div>
+                <p className="font-serif text-xl font-bold">{active.subject || `Thread #${active.id}`}</p>
+                {active.is_closed && (
+                  <p className="text-[10px] uppercase tracking-widest font-bold text-[#B85D43] mt-1">
+                    Closed
+                  </p>
+                )}
+              </div>
+              {allowClose && !active.is_closed && (
+                <button
+                  type="button"
+                  disabled={closeMutation.isPending}
+                  onClick={() => closeMutation.mutate()}
+                  className="px-4 py-2 rounded-full border border-[#B85D43]/30 text-[#B85D43] text-[10px] uppercase tracking-widest font-bold disabled:opacity-50"
+                >
+                  Close thread
+                </button>
               )}
             </div>
             <div className="flex-1 overflow-y-auto p-5 space-y-3 max-h-[360px]">

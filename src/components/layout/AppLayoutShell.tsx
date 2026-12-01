@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { Navigation } from '@/components/layout/Navigation';
 import { Footer } from '@/components/layout/Footer';
 import { FaqAssistantWidget } from '@/components/cms/FaqAssistantWidget';
+import { ImpersonationBanner } from '@/components/auth/ImpersonationBanner';
 
 export function AppLayoutShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -18,9 +19,11 @@ export function AppLayoutShell({ children }: { children: React.ReactNode }) {
     !pathname.startsWith('/expert');
 
   const isAuthPage = pathname === '/signin' || pathname === '/register';
+  const showImpersonationBanner = !pathname.startsWith('/admin') && !isAuthPage;
 
   return (
     <>
+      {showImpersonationBanner && <ImpersonationBanner />}
       {isCustomerPage && <Navigation />}
       <div
         className={`relative z-10 ${

@@ -1,7 +1,13 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { User, BackendUserPayload, LoginResponse, RegisterResponse } from '@/types/auth';
+import {
+  AuthTokens,
+  User,
+  BackendUserPayload,
+  LoginResponse,
+  RegisterResponse,
+} from '@/types/auth';
 import {
   api,
   clearStoredTokens,
@@ -14,10 +20,20 @@ import { clearServerSession, establishServerSession } from '@/lib/auth-session';
 
 export type AuthUser = User;
 
+const IMPERSONATOR_KEY = 'kaku_impersonator_tokens';
+
+interface ImpersonateResponse {
+  access: string;
+  refresh: string;
+  impersonating: BackendUserPayload;
+  impersonator_id?: number;
+}
+
 interface AuthContextValue {
   user: AuthUser | null;
   isAuthenticated: boolean;
   isLoading: boolean;
+  isImpersonating: boolean;
   login: (
     email: string,
     password: string
@@ -29,29 +45,49 @@ interface AuthContextValue {
   }) => Promise<{ ok: true; user?: AuthUser } | { ok: false; error: string }>;
   logout: () => void;
   refreshProfile: () => Promise<void>;
+  impersonate: (
+    targetEmail: string
+  ) => Promise<{ ok: true; user: AuthUser } | { ok: false; error: string }>;
+  stopImpersonating: () => Promise<{ ok: true; user: AuthUser } | { ok: false; error: string }>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+function readImpersonatorTokens(): AuthTokens | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = sessionStorage.getItem(IMPERSONATOR_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as AuthTokens;
+    if (!parsed?.access || !parsed?.refresh) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isImpersonating, setIsImpersonating] = useState(false);
 
   const refreshProfile = useCallback(async () => {
     const tokens = getStoredTokens();
     if (!tokens?.access) {
       setUser(null);
+      setIsImpersonating(false);
       setIsLoading(false);
       return;
     }
     try {
       const data = await api.get<BackendUserPayload>('/users/profile/');
       setUser(mapBackendUser(data));
-      // Re-assert httpOnly cookies after reload using possibly-refreshed tokens.
+      setIsImpersonating(Boolean(readImpersonatorTokens()));
       const fresh = getStoredTokens() || tokens;
       await establishServerSession(fresh);
     } catch {
       setUser(null);
+      setIsImpersonating(false);
       clearStoredTokens();
       await clearServerSession();
     } finally {
@@ -64,6 +100,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     const handleLogout = () => {
       setUser(null);
+      setIsImpersonating(false);
+      if (typeof window !== 'undefined') {
+        sessionStorage.removeItem(IMPERSONATOR_KEY);
+      }
     };
 
     window.addEventListener('auth:logout', handleLogout);
@@ -84,6 +124,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         { requiresAuth: false }
       );
 
+      if (typeof window !== 'undefined') {
+        sessionStorage.removeItem(IMPERSONATOR_KEY);
+      }
       setStoredTokens({ access: data.access, refresh: data.refresh });
       const session = await establishServerSession({
         access: data.access,
@@ -96,6 +139,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       const loggedInUser = mapBackendUser(data.user);
       setUser(loggedInUser);
+      setIsImpersonating(false);
       return { ok: true as const, user: loggedInUser };
     } catch (err) {
       return { ok: false as const, error: normalizeError(err) };
@@ -135,9 +179,67 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   );
 
   const logout = useCallback(() => {
+    if (typeof window !== 'undefined') {
+      sessionStorage.removeItem(IMPERSONATOR_KEY);
+    }
     void clearServerSession();
     clearStoredTokens();
     setUser(null);
+    setIsImpersonating(false);
+  }, []);
+
+  const impersonate = useCallback(async (targetEmail: string) => {
+    const current = getStoredTokens();
+    if (!current) {
+      return { ok: false as const, error: 'You must be signed in to impersonate.' };
+    }
+    try {
+      const data = await api.post<ImpersonateResponse>('/users/auth/impersonate/', {
+        target_email: targetEmail.trim(),
+      });
+      if (typeof window !== 'undefined') {
+        sessionStorage.setItem(IMPERSONATOR_KEY, JSON.stringify(current));
+      }
+      setStoredTokens({ access: data.access, refresh: data.refresh });
+      const session = await establishServerSession({
+        access: data.access,
+        refresh: data.refresh,
+      });
+      if (!session.ok) {
+        setStoredTokens(current);
+        await establishServerSession(current);
+        sessionStorage.removeItem(IMPERSONATOR_KEY);
+        return { ok: false as const, error: session.error };
+      }
+      const targetUser = mapBackendUser(data.impersonating);
+      setUser(targetUser);
+      setIsImpersonating(true);
+      return { ok: true as const, user: targetUser };
+    } catch (err) {
+      return { ok: false as const, error: normalizeError(err) };
+    }
+  }, []);
+
+  const stopImpersonating = useCallback(async () => {
+    const original = readImpersonatorTokens();
+    if (!original) {
+      return { ok: false as const, error: 'No impersonation session to restore.' };
+    }
+    try {
+      setStoredTokens(original);
+      const session = await establishServerSession(original);
+      if (!session.ok) {
+        return { ok: false as const, error: session.error };
+      }
+      const data = await api.get<BackendUserPayload>('/users/profile/');
+      const restored = mapBackendUser(data);
+      setUser(restored);
+      setIsImpersonating(false);
+      sessionStorage.removeItem(IMPERSONATOR_KEY);
+      return { ok: true as const, user: restored };
+    } catch (err) {
+      return { ok: false as const, error: normalizeError(err) };
+    }
   }, []);
 
   const value = useMemo(
@@ -145,12 +247,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       user,
       isAuthenticated: !!user,
       isLoading,
+      isImpersonating,
       login,
       register,
       logout,
       refreshProfile,
+      impersonate,
+      stopImpersonating,
     }),
-    [user, isLoading, login, register, logout, refreshProfile]
+    [
+      user,
+      isLoading,
+      isImpersonating,
+      login,
+      register,
+      logout,
+      refreshProfile,
+      impersonate,
+      stopImpersonating,
+    ]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -6,10 +6,10 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
 import { adminInputClass, adminLabelClass } from '@/components/admin/SlideOverForm';
 import { api, normalizeError } from '@/lib/api';
-import { ApiSiteContent } from '@/types/cms';
+import { ApiFAQEntry, ApiSiteContent } from '@/types/cms';
 import { ApiProduct } from '@/types/products';
 import { formatEtb } from '@/lib/money';
-import { CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
+import { CheckCircle2, AlertCircle, Loader2, Plus, Trash2 } from 'lucide-react';
 
 const MAX_NEW_ARRIVALS = 4;
 
@@ -66,6 +66,7 @@ export default function AdminContentPage() {
   const [hydrated, setHydrated] = useState(false);
   const [statusMsg, setStatusMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
+  const [faqDraft, setFaqDraft] = useState({ question: '', answer: '', keywords: '' });
 
   const { data: serverProducts = [], isFetched: productsFetched } = useQuery<ApiProduct[]>({
     queryKey: ['admin-products'],
@@ -77,6 +78,45 @@ export default function AdminContentPage() {
     queryKey: ['admin-content'],
     queryFn: () => api.get<ApiSiteContent[]>('/cms/content/'),
     staleTime: 30 * 1000,
+  });
+
+  const { data: faqs = [] } = useQuery<ApiFAQEntry[]>({
+    queryKey: ['admin-faqs'],
+    queryFn: () => api.get<ApiFAQEntry[]>('/cms/faqs/'),
+    staleTime: 30 * 1000,
+  });
+
+  const faqSaveMutation = useMutation({
+    mutationFn: async () => {
+      if (!faqDraft.question.trim() || !faqDraft.answer.trim()) {
+        throw new Error('Question and answer are required.');
+      }
+      return api.post<ApiFAQEntry>('/cms/faqs/', {
+        question: faqDraft.question.trim(),
+        answer: faqDraft.answer.trim(),
+        keywords: faqDraft.keywords.trim(),
+        is_active: true,
+      });
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['admin-faqs'] });
+      setFaqDraft({ question: '', answer: '', keywords: '' });
+      setErrorMsg('');
+    },
+    onError: (err: unknown) => setErrorMsg(normalizeError(err)),
+  });
+
+  const faqToggleMutation = useMutation({
+    mutationFn: (faq: ApiFAQEntry) =>
+      api.patch<ApiFAQEntry>(`/cms/faqs/${faq.id}/`, { is_active: !faq.is_active }),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['admin-faqs'] }),
+    onError: (err: unknown) => setErrorMsg(normalizeError(err)),
+  });
+
+  const faqDeleteMutation = useMutation({
+    mutationFn: (id: number) => api.delete(`/cms/faqs/${id}/`),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['admin-faqs'] }),
+    onError: (err: unknown) => setErrorMsg(normalizeError(err)),
   });
 
   const products = serverProducts.map((p) => ({
@@ -371,6 +411,94 @@ export default function AdminContentPage() {
               </div>
             </div>
           )}
+        </div>
+
+        <div className="rounded-[28px] border border-[#EFEBE4] bg-[#FDFBF7] p-6 sm:p-8 space-y-6">
+          <div className="pb-4 border-b border-[#EFEBE4]">
+            <p className="font-mono text-xs font-bold tracking-widest uppercase text-[#2C302E]">
+              FAQ Assistant
+            </p>
+            <p className="text-xs font-medium text-[#2C302E]/50 mt-1">
+              Entries used by the storefront assistant.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div className="space-y-2">
+              <label className={adminLabelClass}>Question</label>
+              <input
+                className={adminInputClass}
+                value={faqDraft.question}
+                onChange={(e) => setFaqDraft({ ...faqDraft, question: e.target.value })}
+              />
+            </div>
+            <div className="space-y-2 lg:col-span-2">
+              <label className={adminLabelClass}>Answer</label>
+              <input
+                className={adminInputClass}
+                value={faqDraft.answer}
+                onChange={(e) => setFaqDraft({ ...faqDraft, answer: e.target.value })}
+              />
+            </div>
+            <div className="space-y-2 lg:col-span-2">
+              <label className={adminLabelClass}>Keywords</label>
+              <input
+                className={adminInputClass}
+                value={faqDraft.keywords}
+                onChange={(e) => setFaqDraft({ ...faqDraft, keywords: e.target.value })}
+                placeholder="shipping, deposit, custom"
+              />
+            </div>
+            <div className="flex items-end">
+              <button
+                type="button"
+                disabled={faqSaveMutation.isPending}
+                onClick={() => faqSaveMutation.mutate()}
+                className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full bg-[#2C302E] text-white text-[10px] uppercase tracking-widest font-bold disabled:opacity-50"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                Add FAQ
+              </button>
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            {faqs.map((faq) => (
+              <div
+                key={faq.id}
+                className="rounded-2xl border border-[#EFEBE4] bg-white/50 p-4 flex flex-col sm:flex-row sm:items-start justify-between gap-3"
+              >
+                <div className="min-w-0">
+                  <p className="font-serif font-bold text-[#2C302E]">{faq.question}</p>
+                  <p className="text-xs text-[#2C302E]/70 mt-1">{faq.answer}</p>
+                  {faq.keywords && (
+                    <p className="text-[10px] uppercase tracking-widest font-bold text-[#2C302E]/40 mt-2">
+                      {faq.keywords}
+                    </p>
+                  )}
+                </div>
+                <div className="flex gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => faqToggleMutation.mutate(faq)}
+                    className="px-3 py-2 rounded-full text-[10px] uppercase tracking-widest font-bold border border-[#2C302E]/10"
+                  >
+                    {faq.is_active ? 'Disable' : 'Enable'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => faqDeleteMutation.mutate(faq.id)}
+                    className="px-3 py-2 rounded-full text-[10px] uppercase tracking-widest font-bold text-[#B85D43] border border-[#B85D43]/20"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            ))}
+            {faqs.length === 0 && (
+              <p className="text-xs text-[#2C302E]/50 text-center py-4">No FAQ entries yet.</p>
+            )}
+          </div>
         </div>
       </div>
     </div>

@@ -3,13 +3,15 @@
 import React, { useMemo, useState } from 'react';
 import Image from 'next/image';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowDown, ArrowUp, Search } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { ArrowDown, ArrowUp, Search, UserRoundSearch } from 'lucide-react';
 import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
 import { RoleBadge } from '@/components/admin/StatusBadge';
 import { ConfirmDialog } from '@/components/admin/ConfirmDialog';
 import { useAuth } from '@/context/AuthContext';
 import { api, normalizeError } from '@/lib/api';
 import { ApiManagedUser } from '@/types/discounts';
+import { isAdminUser, isExpertUser } from '@/lib/roles';
 
 const ROLE_LADDER = ['customer', 'expert', 'admin', 'super_admin', 'system_admin'] as const;
 type LadderRole = (typeof ROLE_LADDER)[number];
@@ -67,16 +69,21 @@ function prevRole(role: string): LadderRole | null {
 }
 
 export default function AdminUsersPage() {
-  const { user: currentAdmin } = useAuth();
+  const { user: currentAdmin, impersonate } = useAuth();
+  const router = useRouter();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
-  const [roleFilter, setRoleFilter] = useState<'all' | 'admin' | 'expert' | 'customer'>('all');
+  const [roleFilter, setRoleFilter] = useState<
+    'all' | 'admin' | 'expert' | 'customer' | 'system_admin'
+  >('all');
   const [pending, setPending] = useState<{
     user: ApiManagedUser;
     role: string;
     action: string;
   } | null>(null);
+  const [impersonateTarget, setImpersonateTarget] = useState<ApiManagedUser | null>(null);
   const [error, setError] = useState('');
+  const canImpersonate = normalizeRole(currentAdmin?.role || '') === 'system_admin';
 
   const { data: users = [], isLoading } = useQuery({
     queryKey: ['admin-users', roleFilter, search],
@@ -126,7 +133,7 @@ export default function AdminUsersPage() {
           />
         </div>
         <div className="inline-flex items-center gap-1.5 p-1.5 rounded-full bg-[#EFEBE4]/85 border border-[#EFEBE4]">
-          {(['all', 'admin', 'expert', 'customer'] as const).map((r) => (
+          {(['all', 'admin', 'expert', 'customer', 'system_admin'] as const).map((r) => (
             <button
               key={r}
               type="button"
@@ -135,7 +142,7 @@ export default function AdminUsersPage() {
                 roleFilter === r ? 'bg-[#B85D43] text-white' : 'text-[#2C302E]/70 hover:bg-[#FDFBF7]'
               }`}
             >
-              {r === 'all' ? 'All' : r}
+              {r === 'all' ? 'All' : r === 'system_admin' ? 'system' : r}
             </button>
           ))}
         </div>
@@ -174,6 +181,11 @@ export default function AdminUsersPage() {
                 const demoteTo = prevRole(u.role);
                 const canPromote = !isSelf && allowedTarget && !!promoteTo;
                 const canDemote = !isSelf && allowedTarget && !!demoteTo;
+                const canViewAs =
+                  canImpersonate &&
+                  !isSelf &&
+                  normalizeRole(u.role) !== 'system_admin' &&
+                  u.is_active !== false;
                 return (
                   <tr key={u.id} className="border-b border-[#EFEBE4]/70 last:border-0">
                     <td className="px-6 py-4">
@@ -209,6 +221,16 @@ export default function AdminUsersPage() {
                     </td>
                     <td className="px-6 py-4">
                       <div className="flex items-center justify-end gap-2">
+                        {canViewAs && (
+                          <button
+                            type="button"
+                            onClick={() => setImpersonateTarget(u)}
+                            className="inline-flex items-center gap-1 px-3 py-2 rounded-full text-[10px] uppercase tracking-widest font-bold border border-[#52796F]/30 text-[#52796F] hover:bg-[#52796F]/10 transition-colors"
+                          >
+                            <UserRoundSearch className="w-3 h-3" />
+                            View as
+                          </button>
+                        )}
                         <button
                           type="button"
                           disabled={!canPromote}
@@ -259,6 +281,30 @@ export default function AdminUsersPage() {
         onCancel={() => setPending(null)}
         onConfirm={() => {
           if (pending) mutation.mutate({ id: pending.user.id, role: pending.role });
+        }}
+      />
+
+      <ConfirmDialog
+        open={!!impersonateTarget}
+        title="View as user"
+        message={
+          impersonateTarget
+            ? `Sign in as ${impersonateTarget.full_name} (${impersonateTarget.email})? You can return to your system admin session afterward.`
+            : ''
+        }
+        confirmLabel="Impersonate"
+        onCancel={() => setImpersonateTarget(null)}
+        onConfirm={async () => {
+          if (!impersonateTarget) return;
+          const result = await impersonate(impersonateTarget.email);
+          setImpersonateTarget(null);
+          if (!result.ok) {
+            setError(result.error);
+            return;
+          }
+          if (isAdminUser(result.user)) router.push('/admin');
+          else if (isExpertUser(result.user)) router.push('/expert');
+          else router.push('/account');
         }}
       />
     </div>

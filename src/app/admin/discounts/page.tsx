@@ -32,17 +32,42 @@ function discountStatus(d: ApiDiscount): 'active' | 'upcoming' | 'expired' {
   return 'active';
 }
 
-const emptyDraft = (): Draft => ({
-  name: '',
-  code: '',
-  discount_type: 'percent',
-  value: 10,
-  applies_to_all: false,
-  product_ids: [],
-  starts_at: new Date().toISOString(),
-  ends_at: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
-  is_active: true,
-});
+function toDateInputValue(isoOrDate: string) {
+  // Prefer calendar date portion to avoid timezone day-shift from Date parsing.
+  if (/^\d{4}-\d{2}-\d{2}/.test(isoOrDate)) return isoOrDate.slice(0, 10);
+  const d = new Date(isoOrDate);
+  if (Number.isNaN(d.getTime())) return '';
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+function startOfDayIso(dateOnly: string) {
+  return `${dateOnly}T00:00:00.000Z`;
+}
+
+function endOfDayIso(dateOnly: string) {
+  return `${dateOnly}T23:59:59.999Z`;
+}
+
+const emptyDraft = (): Draft => {
+  const today = toDateInputValue(new Date().toISOString());
+  const end = new Date();
+  end.setDate(end.getDate() + 30);
+  const endDay = toDateInputValue(end.toISOString());
+  return {
+    name: '',
+    code: '',
+    discount_type: 'percent',
+    value: 10,
+    applies_to_all: false,
+    product_ids: [],
+    starts_at: startOfDayIso(today),
+    ends_at: endOfDayIso(endDay),
+    is_active: true,
+  };
+};
 
 export default function AdminDiscountsPage() {
   const queryClient = useQueryClient();
@@ -67,6 +92,18 @@ export default function AdminDiscountsPage() {
 
   const saveMutation = useMutation({
     mutationFn: async (draft: Draft) => {
+      if (draft.value <= 0) {
+        throw new Error('Discount value must be greater than zero.');
+      }
+      if (draft.discount_type === 'percent' && draft.value > 100) {
+        throw new Error('Percent cannot exceed 100.');
+      }
+      if (draft.discount_type === 'amount' && draft.value > 1_000_000) {
+        throw new Error('Fixed amount cannot exceed 1,000,000 ETB.');
+      }
+      if (new Date(draft.ends_at).getTime() < new Date(draft.starts_at).getTime()) {
+        throw new Error('End date must be on or after start date.');
+      }
       const payload = {
         name: draft.name,
         code: draft.code,
@@ -274,11 +311,11 @@ export default function AdminDiscountsPage() {
                 <input
                   type="date"
                   className={adminInputClass}
-                  value={editing.starts_at.slice(0, 10)}
+                  value={toDateInputValue(editing.starts_at)}
                   onChange={(e) =>
                     setEditing({
                       ...editing,
-                      starts_at: new Date(e.target.value).toISOString(),
+                      starts_at: startOfDayIso(e.target.value),
                     })
                   }
                 />
@@ -288,11 +325,11 @@ export default function AdminDiscountsPage() {
                 <input
                   type="date"
                   className={adminInputClass}
-                  value={editing.ends_at.slice(0, 10)}
+                  value={toDateInputValue(editing.ends_at)}
                   onChange={(e) =>
                     setEditing({
                       ...editing,
-                      ends_at: new Date(e.target.value + 'T23:59:59').toISOString(),
+                      ends_at: endOfDayIso(e.target.value),
                     })
                   }
                 />

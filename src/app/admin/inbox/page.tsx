@@ -11,7 +11,7 @@ export default function AdminInboxPage() {
         title="Inbox"
         description="Customer support conversations linked to orders and custom requests."
       />
-      <InboxPanel allowCreate={false} />
+      <InboxPanel allowCreate={false} allowClose />
     </div>
   );
 }
