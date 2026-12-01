@@ -50,9 +50,12 @@ export async function POST(request: Request) {
   }
 
   const jar = await cookies();
-  jar.set(AUTH_COOKIE_ACCESS, access, { ...cookieBase, maxAge: 60 * 60 });
-  jar.set(AUTH_COOKIE_REFRESH, refresh, { ...cookieBase, maxAge: 60 * 60 * 24 });
-  jar.set(AUTH_COOKIE_ROLE, verified.role, { ...cookieBase, maxAge: 60 * 60 * 24 });
+  // Keep access/role cookies aligned with refresh TTL so middleware doesn't
+  // bounce authenticated users after the short access window while localStorage still has tokens.
+  const day = 60 * 60 * 24;
+  jar.set(AUTH_COOKIE_ACCESS, access, { ...cookieBase, maxAge: day });
+  jar.set(AUTH_COOKIE_REFRESH, refresh, { ...cookieBase, maxAge: day });
+  jar.set(AUTH_COOKIE_ROLE, verified.role, { ...cookieBase, maxAge: day });
 
   return NextResponse.json({ ok: true, role: verified.role });
 }

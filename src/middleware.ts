@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import {
   AUTH_COOKIE_ACCESS,
+  AUTH_COOKIE_REFRESH,
   AUTH_COOKIE_ROLE,
   isAdminRole,
   isExpertRole,
@@ -24,8 +25,10 @@ function redirectToAccount(request: NextRequest) {
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const access = request.cookies.get(AUTH_COOKIE_ACCESS)?.value;
+  const refresh = request.cookies.get(AUTH_COOKIE_REFRESH)?.value;
   const role = request.cookies.get(AUTH_COOKIE_ROLE)?.value;
-  const isAuthed = Boolean(access && role);
+  // Allow refresh+role through so client AuthContext can re-sync access cookie.
+  const isAuthed = Boolean((access || refresh) && role);
 
   const needsAuth =
     pathname.startsWith('/account') ||

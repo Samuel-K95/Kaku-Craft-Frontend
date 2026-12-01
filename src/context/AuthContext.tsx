@@ -47,8 +47,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const data = await api.get<BackendUserPayload>('/users/profile/');
       setUser(mapBackendUser(data));
-      // Re-assert httpOnly cookies after reload (role verified against Django).
-      await establishServerSession(tokens);
+      // Re-assert httpOnly cookies after reload using possibly-refreshed tokens.
+      const fresh = getStoredTokens() || tokens;
+      await establishServerSession(fresh);
     } catch {
       setUser(null);
       clearStoredTokens();
