@@ -77,7 +77,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           <div className="absolute inset-0 bg-gradient-to-t from-[#2C302E]/65 via-transparent to-transparent pointer-events-none z-10" />
 
           <div className="absolute top-4 left-4 z-20">
-            <WishlistButton productId={product.id} className="w-8 h-8" />
+            <WishlistButton productId={product.id} apiId={product.apiId} className="w-8 h-8" />
           </div>
 
           {/* Quick-Inspect Minimalist Badge */}

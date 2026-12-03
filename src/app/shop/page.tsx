@@ -21,6 +21,7 @@ export default async function ShopPage({
       initialProducts={initialProducts}
       initialCategories={initialCategories}
       initialSearch={search}
+      initialCategory={category}
     />
   );
 }

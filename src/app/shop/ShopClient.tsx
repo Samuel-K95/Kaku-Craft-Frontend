@@ -12,13 +12,23 @@ interface ShopClientProps {
   initialProducts: Product[];
   initialCategories: ApiCategory[];
   initialSearch?: string;
+  initialCategory?: string;
 }
 
-export default function ShopClient({ initialProducts, initialCategories, initialSearch }: ShopClientProps) {
+export default function ShopClient({
+  initialProducts,
+  initialCategories,
+  initialSearch,
+  initialCategory,
+}: ShopClientProps) {
   const router = useRouter();
   const { addToCart } = useCart();
 
-  const { data: products } = useProductsQuery(undefined, initialProducts);
+  // Fetch by category only; ShopView filters search client-side so clearing works.
+  const { data: products } = useProductsQuery(
+    { category: initialCategory, search: '' },
+    initialProducts
+  );
   const { data: categoriesData } = useCategoriesQuery(initialCategories);
 
   const categories = React.useMemo(() => {
@@ -41,6 +51,7 @@ export default function ShopClient({ initialProducts, initialCategories, initial
       products={(products && products.length > 0 ? products : initialProducts) || []}
       categories={categories}
       initialSearch={initialSearch}
+      initialCategory={initialCategory}
       onAddToCart={handleAddToCart}
       onSelectProduct={(p) => router.push(`/shop/${p.id}`)}
     />

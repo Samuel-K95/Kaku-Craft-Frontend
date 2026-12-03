@@ -7,24 +7,37 @@ import { useAuth } from '@/context/AuthContext';
 import { api } from '@/lib/api';
 import { ApiWishlistItem } from '@/types/reviews';
 
+function resolveNumericProductId(productId: string | number): number | null {
+  if (typeof productId === 'number' && Number.isFinite(productId)) return productId;
+  const asNum = Number(productId);
+  if (!Number.isNaN(asNum) && String(asNum) === String(productId).trim()) return asNum;
+  return null;
+}
+
 export const WishlistButton: React.FC<{
   productId: string | number;
+  /** Prefer this when UI `id` is a slug. */
+  apiId?: number;
   className?: string;
-}> = ({ productId, className = '' }) => {
+}> = ({ productId, apiId, className = '' }) => {
   const { isAuthenticated } = useAuth();
   const queryClient = useQueryClient();
-  const numericId = Number(productId);
+  const numericId =
+    typeof apiId === 'number' && Number.isFinite(apiId)
+      ? apiId
+      : resolveNumericProductId(productId);
 
   const { data: wishlist = [] } = useQuery({
     queryKey: ['wishlist'],
     queryFn: () => api.get<ApiWishlistItem[]>('/reviews/wishlist/'),
-    enabled: isAuthenticated && !Number.isNaN(numericId),
+    enabled: isAuthenticated && numericId != null,
   });
 
-  const wished = wishlist.some((w) => w.product === numericId);
+  const wished = numericId != null && wishlist.some((w) => w.product === numericId);
 
   const toggle = useMutation({
     mutationFn: async () => {
+      if (numericId == null) return;
       if (wished) {
         await api.delete(`/reviews/wishlist/${numericId}/`);
       } else {
@@ -34,7 +47,7 @@ export const WishlistButton: React.FC<{
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['wishlist'] }),
   });
 
-  if (!isAuthenticated || Number.isNaN(numericId)) return null;
+  if (!isAuthenticated || numericId == null) return null;
 
   return (
     <button
@@ -44,11 +57,8 @@ export const WishlistButton: React.FC<{
         e.stopPropagation();
         toggle.mutate();
       }}
-      className={`inline-flex items-center justify-center rounded-full border transition-colors ${
-        wished
-          ? 'bg-[#B85D43] border-[#B85D43] text-white'
-          : 'bg-[#FDFBF7]/90 border-[#EFEBE4] text-[#2C302E] hover:border-[#B85D43]'
-      } ${className}`}
+      disabled={toggle.isPending}
+      className={`inline-flex items-center justify-center rounded-full bg-white/90 text-[#B85D43] shadow-sm hover:bg-white transition-colors disabled:opacity-60 ${className}`}
     >
       <Heart className={`w-4 h-4 ${wished ? 'fill-current' : ''}`} />
     </button>

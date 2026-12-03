@@ -60,7 +60,7 @@ export default function ProductDetailClient({ product, relatedProducts }: Produc
                 {product.tag}
               </div>
               <div className="absolute top-4 right-4 z-20">
-                <WishlistButton productId={product.id} className="w-10 h-10" />
+                <WishlistButton productId={product.id} apiId={product.apiId} className="w-10 h-10" />
               </div>
             </div>
             <div className="grid grid-cols-2 gap-4">
@@ -82,11 +82,17 @@ export default function ProductDetailClient({ product, relatedProducts }: Produc
                 <span className="text-[10px] uppercase font-bold tracking-[0.2em] text-[#D4A373] font-mono">
                   {product.category.replace('-', ' ')}
                 </span>
-                <div className="flex items-center space-x-1 text-[#2C302E]/70">
-                  <Star className="w-3.5 h-3.5 fill-[#D4A373] text-[#D4A373]" />
-                  <span className="text-xs font-bold">{product.rating}</span>
-                  <span className="text-[10px]">({product.reviewsCount})</span>
-                </div>
+                {product.reviewsCount > 0 ? (
+                  <div className="flex items-center space-x-1 text-[#2C302E]/70">
+                    <Star className="w-3.5 h-3.5 fill-[#D4A373] text-[#D4A373]" />
+                    <span className="text-xs font-bold">{product.rating}</span>
+                    <span className="text-[10px]">({product.reviewsCount})</span>
+                  </div>
+                ) : (
+                  <span className="text-[10px] uppercase tracking-widest font-bold text-[#2C302E]/40">
+                    No reviews yet
+                  </span>
+                )}
               </div>
               
               <h1 className="font-serif text-4xl sm:text-5xl text-[#2C302E] leading-tight">
@@ -211,7 +217,7 @@ export default function ProductDetailClient({ product, relatedProducts }: Produc
           </div>
         </div>
 
-        <ProductReviews productId={product.id} />
+        <ProductReviews productId={product.id} apiId={product.apiId} />
 
         {/* BOTTOM SECTION: Related Items */}
         {relatedProducts.length > 0 && (

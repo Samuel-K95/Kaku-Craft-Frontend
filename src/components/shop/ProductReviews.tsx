@@ -8,7 +8,10 @@ import { api, normalizeError } from '@/lib/api';
 import { ApiOrder } from '@/types/orders';
 import { ApiReview } from '@/types/reviews';
 
-export const ProductReviews: React.FC<{ productId: string }> = ({ productId }) => {
+export const ProductReviews: React.FC<{
+  productId: string;
+  apiId?: number;
+}> = ({ productId, apiId }) => {
   const { isAuthenticated } = useAuth();
   const queryClient = useQueryClient();
   const [rating, setRating] = useState(5);
@@ -16,6 +19,14 @@ export const ProductReviews: React.FC<{ productId: string }> = ({ productId }) =
   const [orderId, setOrderId] = useState<number | ''>('');
   const [error, setError] = useState('');
   const [msg, setMsg] = useState('');
+  const [submitted, setSubmitted] = useState(false);
+
+  const numericProductId =
+    typeof apiId === 'number' && Number.isFinite(apiId)
+      ? apiId
+      : Number.isFinite(Number(productId)) && String(Number(productId)) === String(productId).trim()
+        ? Number(productId)
+        : null;
 
   const { data: reviews = [] } = useQuery({
     queryKey: ['reviews', productId],
@@ -32,26 +43,31 @@ export const ProductReviews: React.FC<{ productId: string }> = ({ productId }) =
   });
 
   const eligibleOrders = useMemo(() => {
-    const pid = Number(productId);
+    if (numericProductId == null) return [];
     return orders.filter(
       (o) =>
         o.status === 'completed' &&
-        o.items.some((i) => i.product === pid || String(i.product) === productId)
+        o.items.some((i) => i.product === numericProductId)
     );
-  }, [orders, productId]);
+  }, [orders, numericProductId]);
 
   const createMutation = useMutation({
-    mutationFn: () =>
-      api.post<ApiReview>('/reviews/', {
-        product: Number(productId),
+    mutationFn: () => {
+      if (numericProductId == null) {
+        throw new Error('Missing product id for review.');
+      }
+      return api.post<ApiReview>('/reviews/', {
+        product: numericProductId,
         order: orderId,
         rating,
         comment,
-      }),
+      });
+    },
     onSuccess: () => {
-      setMsg('Review submitted for moderation. Thank you!');
+      setMsg('Review submitted for moderation. It will appear once approved.');
       setComment('');
       setError('');
+      setSubmitted(true);
       void queryClient.invalidateQueries({ queryKey: ['reviews', productId] });
     },
     onError: (err) => setError(normalizeError(err)),
@@ -93,7 +109,7 @@ export const ProductReviews: React.FC<{ productId: string }> = ({ productId }) =
         ))}
       </div>
 
-      {isAuthenticated && eligibleOrders.length > 0 && (
+      {isAuthenticated && eligibleOrders.length > 0 && !submitted && (
         <form
           className="rounded-[28px] border border-[#EFEBE4] bg-[#EFEBE4]/40 p-6 space-y-4"
           onSubmit={(e) => {
@@ -102,12 +118,15 @@ export const ProductReviews: React.FC<{ productId: string }> = ({ productId }) =
               setError('Select the completed order this review is for.');
               return;
             }
+            if (numericProductId == null) {
+              setError('This product cannot accept reviews yet.');
+              return;
+            }
             createMutation.mutate();
           }}
         >
           <h3 className="font-serif text-xl">Write a review</h3>
           {error && <p className="text-xs text-[#B85D43]">{error}</p>}
-          {msg && <p className="text-xs text-[#52796F]">{msg}</p>}
           <div className="space-y-2">
             <label className="text-[10px] uppercase tracking-widest font-bold">Order</label>
             <select
@@ -156,6 +175,12 @@ export const ProductReviews: React.FC<{ productId: string }> = ({ productId }) =
             Submit Review
           </button>
         </form>
+      )}
+
+      {submitted && msg && (
+        <p className="text-sm text-[#52796F] rounded-2xl border border-[#52796F]/20 bg-[#52796F]/10 px-5 py-4">
+          {msg}
+        </p>
       )}
     </section>
   );

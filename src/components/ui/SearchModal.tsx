@@ -88,23 +88,24 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
     setLoading(true);
     const timeout = setTimeout(async () => {
       try {
-        // Query live API with search keyword
         const liveItems = await getLiveProducts({ search: trimmed });
-        
-        // Also search static mock catalog for full offline fallback
         const lower = trimmed.toLowerCase();
         const matchingHexes = COLOR_NAME_MAP[lower] || [];
-        const localMatches = PRODUCTS.filter(
-          (p) =>
-            (p.colorway && p.colorway.some((c) => matchingHexes.includes(c))) ||
-            p.name.toLowerCase().includes(lower) ||
-            p.description.toLowerCase().includes(lower) ||
-            p.category.toLowerCase().includes(lower) ||
-            p.yarnType.toLowerCase().includes(lower) ||
-            p.tag.toLowerCase().includes(lower)
-        );
 
-        // Merge and deduplicate by ID or name
+        // Dev-only mock merge; production stays on live catalog.
+        const localMatches =
+          process.env.NODE_ENV === 'development'
+            ? PRODUCTS.filter(
+                (p) =>
+                  (p.colorway && p.colorway.some((c) => matchingHexes.includes(c))) ||
+                  p.name.toLowerCase().includes(lower) ||
+                  p.description.toLowerCase().includes(lower) ||
+                  p.category.toLowerCase().includes(lower) ||
+                  p.yarnType.toLowerCase().includes(lower) ||
+                  p.tag.toLowerCase().includes(lower)
+              )
+            : [];
+
         const seen = new Set<string>();
         const merged: Product[] = [];
         for (const item of [...liveItems, ...localMatches]) {
@@ -117,15 +118,19 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
 
         setResults(merged);
       } catch {
-        // Fallback to local filter on network error
-        const lower = trimmed.toLowerCase();
-        const localMatches = PRODUCTS.filter(
-          (p) =>
-            p.name.toLowerCase().includes(lower) ||
-            p.description.toLowerCase().includes(lower) ||
-            p.category.toLowerCase().includes(lower)
-        );
-        setResults(localMatches);
+        if (process.env.NODE_ENV === 'development') {
+          const lower = trimmed.toLowerCase();
+          setResults(
+            PRODUCTS.filter(
+              (p) =>
+                p.name.toLowerCase().includes(lower) ||
+                p.description.toLowerCase().includes(lower) ||
+                p.category.toLowerCase().includes(lower)
+            )
+          );
+        } else {
+          setResults([]);
+        }
       } finally {
         setLoading(false);
       }

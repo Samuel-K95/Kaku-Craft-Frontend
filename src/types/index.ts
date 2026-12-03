@@ -23,7 +23,10 @@ export interface ProductSizeVariant {
 }
 
 export interface Product {
+  /** Route key: prefer slug; mock catalog may use string ids. */
   id: string;
+  /** Numeric Django PK when mapped from the live API. */
+  apiId?: number;
   name: string;
   category: Exclude<ProductCategory, 'all'>;
   price: number;

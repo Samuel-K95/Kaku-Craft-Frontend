@@ -33,10 +33,11 @@ export const NewArrivals: React.FC<NewArrivalsProps> = ({
   }, [contents]);
 
   const selected = ids
-    .map((id) => products.find((p) => p.id === id))
+    .map((id) => products.find((p) => p.id === id || p.apiId != null && String(p.apiId) === id))
     .filter((p): p is Product => Boolean(p));
-  // If CMS has no valid selections, show the newest catalog items (not seed fake ids).
-  const newProducts = selected.length > 0 ? selected : products.slice(0, 4);
+  // CMS unset → newest catalog. CMS set but IDs miss → empty (don’t silently substitute).
+  const newProducts =
+    ids.length === 0 ? products.slice(0, 4) : selected;
 
   return (
     <section className="relative w-full max-w-7xl mx-auto py-12 sm:py-16 md:py-20 px-4 md:px-12 border-t border-[#EFEBE4]">

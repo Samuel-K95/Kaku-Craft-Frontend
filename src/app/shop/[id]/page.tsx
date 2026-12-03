@@ -1,7 +1,6 @@
 import React from 'react';
 import Link from 'next/link';
-import { getLiveProductByIdOrSlug } from '@/lib/products';
-import { PRODUCTS } from '@/data/products';
+import { getLiveProductByIdOrSlug, getLiveProducts } from '@/lib/products';
 import ProductDetailClient from './ProductDetailClient';
 
 export default async function ProductDetailPage({
@@ -26,9 +25,10 @@ export default async function ProductDetailPage({
     );
   }
 
-  const relatedProducts = PRODUCTS.filter(
-    (p) => p.category === product.category && p.id !== product.id
-  ).slice(0, 3);
+  const catalog = await getLiveProducts({ category: product.category });
+  const relatedProducts = catalog
+    .filter((p) => p.id !== product.id)
+    .slice(0, 3);
 
   return (
     <ProductDetailClient

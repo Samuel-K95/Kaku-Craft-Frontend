@@ -21,6 +21,7 @@ interface ShopViewProps {
   products: Product[];
   categories?: { id: string; label: string }[];
   initialSearch?: string;
+  initialCategory?: string;
   onAddToCart: (product: Product) => void;
   onSelectProduct: (product: Product) => void;
 }
@@ -73,11 +74,12 @@ export const ShopView: React.FC<ShopViewProps> = ({
   products,
   categories,
   initialSearch,
+  initialCategory,
   onAddToCart,
   onSelectProduct,
 }) => {
   const categoryList = categories && categories.length > 0 ? categories : DEFAULT_CATEGORIES;
-  const [selectedCategory, setSelectedCategory] = useState<string>('all');
+  const [selectedCategory, setSelectedCategory] = useState<string>(initialCategory || 'all');
   const [searchQuery, setSearchQuery] = useState<string>(initialSearch || '');
   const [selectedSize, setSelectedSize] = useState<string | null>(null);
   const [selectedColor, setSelectedColor] = useState<string | null>(null);
@@ -135,8 +137,15 @@ export const ShopView: React.FC<ShopViewProps> = ({
     if (availability === 'pre_order' && isInStock(p)) return false;
 
     if (selectedSize) {
-      const variants = p.sizeVariants;
-      if (variants && variants.length > 0) {
+      const variants = p.sizeVariants || [];
+      if (variants.length === 0) {
+        // No size data → exclude when a size filter is active.
+        if (p.dimensions && p.dimensions.toLowerCase().includes(selectedSize.toLowerCase())) {
+          // allow dimension string match
+        } else {
+          return false;
+        }
+      } else {
         const match = variants.find((v) => v.size === selectedSize);
         if (!match || match.stock <= 0) return false;
       }
@@ -447,13 +456,15 @@ export const ShopView: React.FC<ShopViewProps> = ({
                   </div>
                 </section>
 
-                <section className="px-5 py-5">
-                  <h4 className="text-[10px] uppercase font-bold tracking-[0.22em] text-[#2C302E]/55 mb-3">
-                    Color
-                  </h4>
-                  <div className="flex flex-wrap gap-2.5">
-                    {['#D4A373', '#2C302E', '#FDFBF7', '#B85D43', '#52796F', '#E78EA9', '#A3B19B', '#C2B8A3'].map(
-                      (color) => {
+                {products.some((p) => (p.colorway || []).length > 0) && (
+                  <section className="px-5 py-5">
+                    <h4 className="text-[10px] uppercase font-bold tracking-[0.22em] text-[#2C302E]/55 mb-3">
+                      Color
+                    </h4>
+                    <div className="flex flex-wrap gap-2.5">
+                      {Array.from(
+                        new Set(products.flatMap((p) => p.colorway || []))
+                      ).map((color) => {
                         const active = selectedColor === color;
                         return (
                           <button
@@ -470,10 +481,10 @@ export const ShopView: React.FC<ShopViewProps> = ({
                             aria-pressed={active}
                           />
                         );
-                      }
-                    )}
-                  </div>
-                </section>
+                      })}
+                    </div>
+                  </section>
+                )}
               </div>
             </div>
           </aside>
