@@ -27,6 +27,8 @@ export const Navigation: React.FC<{ cartCount?: number }> = () => {
     setIsCartOpen,
     updateQuantity,
     removeItem,
+    lastError,
+    clearLastError,
   } = useCart();
   const showAdminLink = isAdminUser(user);
   const showExpertLink = isExpertUser(user);
@@ -279,6 +281,8 @@ export const Navigation: React.FC<{ cartCount?: number }> = () => {
         items={cartItems}
         onUpdateQuantity={updateQuantity}
         onRemove={removeItem}
+        error={lastError}
+        onDismissError={clearLastError}
       />
     </>
   );

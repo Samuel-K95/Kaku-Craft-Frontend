@@ -11,7 +11,9 @@ import {
 function redirectToSignIn(request: NextRequest) {
   const url = request.nextUrl.clone();
   url.pathname = '/signin';
-  url.searchParams.set('next', request.nextUrl.pathname);
+  const next = `${request.nextUrl.pathname}${request.nextUrl.search}`;
+  url.search = '';
+  url.searchParams.set('next', next);
   return NextResponse.redirect(url);
 }
 

@@ -22,7 +22,8 @@ export const RoleGate: React.FC<{ mode: GateMode; children: React.ReactNode }> =
   useEffect(() => {
     if (isLoading) return;
     if (!isAuthenticated) {
-      router.replace('/signin');
+      const next = `${window.location.pathname}${window.location.search}`;
+      router.replace(`/signin?next=${encodeURIComponent(next)}`);
       return;
     }
     if (!allowed(mode, user)) {

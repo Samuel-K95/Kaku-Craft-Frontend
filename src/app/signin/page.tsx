@@ -4,9 +4,18 @@ import React, { Suspense, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ArrowLeft, LogIn } from 'lucide-react';
+import dynamic from 'next/dynamic';
 import { useAuth } from '@/context/AuthContext';
 import { isAdminUser, isExpertUser } from '@/data/mockStore';
-import { SeededAccountsCard } from '@/components/auth/SeededAccountsCard';
+
+const SeededAccountsCard =
+  process.env.NODE_ENV === 'development'
+    ? dynamic(
+        () =>
+          import('@/components/auth/SeededAccountsCard').then((m) => m.SeededAccountsCard),
+        { ssr: false }
+      )
+    : null;
 
 function safeNextPath(raw: string | null): string | null {
   if (!raw || !raw.startsWith('/') || raw.startsWith('//')) return null;
@@ -145,7 +154,7 @@ function SignInForm() {
         </Link>
       </p>
 
-      {process.env.NODE_ENV === 'development' && (
+      {SeededAccountsCard && (
         <SeededAccountsCard onSelectAccount={handleSelectAccount} selectedEmail={email} />
       )}
     </div>

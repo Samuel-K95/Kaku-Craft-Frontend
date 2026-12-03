@@ -11,6 +11,7 @@ import {
   deliveryLabel,
   isInStock,
 } from '@/lib/stock';
+import { formatEtb } from '@/lib/money';
 
 interface CartItem {
   product: Product;
@@ -23,6 +24,8 @@ interface CartDrawerProps {
   items: CartItem[];
   onUpdateQuantity: (productId: string, delta: number) => void;
   onRemove: (productId: string) => void;
+  error?: string;
+  onDismissError?: () => void;
 }
 
 export const CartDrawer: React.FC<CartDrawerProps> = ({
@@ -31,6 +34,8 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   items,
   onUpdateQuantity,
   onRemove,
+  error,
+  onDismissError,
 }) => {
   const subtotal = items.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
   // The signature Kaku Craft 50% deposit rule
@@ -65,6 +70,20 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 
         {/* Cart Items */}
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
+          {error && (
+            <div className="rounded-2xl border border-[#B85D43]/20 bg-[#B85D43]/10 px-4 py-3 flex items-start justify-between gap-3">
+              <p className="text-xs font-medium text-[#B85D43]">{error}</p>
+              {onDismissError && (
+                <button
+                  type="button"
+                  onClick={onDismissError}
+                  className="text-[10px] uppercase tracking-widest font-bold text-[#B85D43] shrink-0"
+                >
+                  Dismiss
+                </button>
+              )}
+            </div>
+          )}
           {items.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center text-center space-y-4 text-[#2C302E]/60">
               <ShieldCheck className="w-12 h-12 stroke-[1px]" />
@@ -126,7 +145,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                       </button>
                     </div>
                     <p className="font-mono font-bold text-[#2C302E]">
-                      ${item.product.price * item.quantity}
+                      {formatEtb(item.product.price * item.quantity)}
                     </p>
                   </div>
                 </div>
@@ -141,11 +160,11 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
             <div className="space-y-3 font-mono text-sm text-[#2C302E] font-medium">
               <div className="flex justify-between">
                 <span className="text-[#2C302E]/80 font-bold">Total</span>
-                <span className="font-bold">${subtotal}</span>
+                <span className="font-bold">{formatEtb(Number(subtotal))}</span>
               </div>
               <div className="flex justify-between font-bold text-lg border-t border-[#2C302E]/10 pt-3">
                 <span>50% Deposit Due Now</span>
-                <span className="text-[#B85D43]">${depositRequired.toFixed(2)}</span>
+                <span className="text-[#B85D43]">{formatEtb(depositRequired)}</span>
               </div>
               <p className="text-[10px] text-[#2C302E]/60 font-medium leading-relaxed text-center mt-2">
                 {cartFulfillmentNote(items)}

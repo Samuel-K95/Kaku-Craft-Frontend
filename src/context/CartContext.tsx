@@ -1,11 +1,18 @@
 'use client';
 
-import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, getStoredTokens } from '@/lib/api';
+import { api, getStoredTokens, normalizeError } from '@/lib/api';
 import { ApiCart, ApiCartItem } from '@/types/orders';
 import { Product } from '@/types';
-import { PRODUCTS } from '@/data/products';
 
 export interface LocalCartItem {
   product: Product;
@@ -19,66 +26,158 @@ interface CartContextValue {
   totalPrice: number;
   depositRequired: number;
   isCartOpen: boolean;
+  isCartLoading: boolean;
   setIsCartOpen: (open: boolean) => void;
   openCart: () => void;
   closeCart: () => void;
   addToCart: (product: Product, quantity?: number) => Promise<void>;
   updateQuantity: (productId: string, delta: number) => Promise<void>;
   removeItem: (productId: string) => Promise<void>;
-  clearCart: () => void;
+  clearCart: () => Promise<void>;
+  lastError: string;
+  clearLastError: () => void;
 }
 
 const CartContext = createContext<CartContextValue | null>(null);
+
+const GUEST_CART_KEY = 'kaku_guest_cart_v1';
+
+function readGuestCart(): LocalCartItem[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(GUEST_CART_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as LocalCartItem[];
+    return Array.isArray(parsed) ? parsed.filter((i) => i?.product && i.quantity > 0) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeGuestCart(items: LocalCartItem[]) {
+  if (typeof window === 'undefined') return;
+  try {
+    if (!items.length) {
+      window.localStorage.removeItem(GUEST_CART_KEY);
+      return;
+    }
+    window.localStorage.setItem(GUEST_CART_KEY, JSON.stringify(items));
+  } catch {
+    // Ignore quota / private-mode failures.
+  }
+}
+
+function productApiId(product: Product): number | null {
+  if (typeof product.apiId === 'number' && Number.isFinite(product.apiId)) {
+    return product.apiId;
+  }
+  const parsed = Number(product.id);
+  if (!Number.isNaN(parsed) && String(parsed) === String(product.id).trim()) {
+    return parsed;
+  }
+  return null;
+}
+
+function mapServerItem(item: ApiCartItem): LocalCartItem {
+  const unit = parseFloat(item.unit_price);
+  return {
+    apiItemId: item.id,
+    quantity: item.quantity,
+    product: {
+      id: item.product_slug || String(item.product),
+      apiId: item.product,
+      name: item.product_name,
+      category: 'cardigans',
+      price: Number.isFinite(unit) ? unit : 0,
+      rating: 0,
+      reviewsCount: 0,
+      tag: 'Handmade',
+      image: item.product_image || '',
+      hoverImage: item.product_image || '',
+      description: item.product_name,
+      yarnType: '',
+      handcraftedHours: 0,
+      colorway: [],
+      stock: typeof item.stock_quantity === 'number' ? item.stock_quantity : 0,
+      productionDays: typeof item.production_days === 'number' ? item.production_days : 14,
+    },
+  };
+}
+
+function unionCart(serverItems: LocalCartItem[], localItems: LocalCartItem[]): LocalCartItem[] {
+  const byKey = new Map<string, LocalCartItem>();
+  for (const item of serverItems) {
+    const key = String(item.product.apiId ?? item.product.id);
+    byKey.set(key, item);
+  }
+  for (const item of localItems) {
+    const key = String(item.product.apiId ?? item.product.id);
+    const existing = byKey.get(key);
+    if (!existing) {
+      byKey.set(key, item);
+      continue;
+    }
+    byKey.set(key, {
+      ...existing,
+      quantity: Math.max(existing.quantity, item.quantity),
+    });
+  }
+  return Array.from(byKey.values());
+}
 
 export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const queryClient = useQueryClient();
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [localItems, setLocalItems] = useState<LocalCartItem[]>([]);
+  const [guestHydrated, setGuestHydrated] = useState(false);
+  const [lastError, setLastError] = useState('');
+  const [mergePending, setMergePending] = useState(false);
+  const mergingRef = useRef(false);
 
   const hasAuth = !!getStoredTokens()?.access;
 
-  // Live Cart from Django when authenticated
-  const { data: serverCart } = useQuery<ApiCart>({
+  useEffect(() => {
+    setLocalItems(readGuestCart());
+    setGuestHydrated(true);
+  }, []);
+
+  useEffect(() => {
+    if (!guestHydrated || hasAuth) return;
+    writeGuestCart(localItems);
+  }, [localItems, hasAuth, guestHydrated]);
+
+  const {
+    data: serverCart,
+    isLoading: cartQueryLoading,
+    isFetching: cartQueryFetching,
+  } = useQuery<ApiCart>({
     queryKey: ['cart'],
     queryFn: () => api.get<ApiCart>('/orders/cart/'),
     enabled: hasAuth,
     staleTime: 10 * 1000,
   });
 
-  // Map server items to LocalCartItem format
-  const cartItems: LocalCartItem[] = useMemo(() => {
-    if (hasAuth && serverCart && Array.isArray(serverCart.items)) {
-      return serverCart.items.map((item: ApiCartItem) => {
-        const foundProduct =
-          PRODUCTS.find((p) => p.id === String(item.product) || p.name === item.product_name) || {
-            id: String(item.product),
-            name: item.product_name,
-            category: 'cardigans',
-            price: parseFloat(item.unit_price),
-            rating: 5,
-            reviewsCount: 1,
-            tag: 'Handmade',
-            image:
-              'https://images.unsplash.com/photo-1620799140408-edc6dcb6d633?auto=format&fit=crop&w=1200&q=80',
-            hoverImage:
-              'https://images.unsplash.com/photo-1620799140408-edc6dcb6d633?auto=format&fit=crop&w=1200&q=80',
-            description: item.product_name,
-            yarnType: 'Wool Blend',
-            handcraftedHours: 12,
-            colorway: ['#D4A373', '#EFEBE4'],
-            stock: 5,
-            productionDays: 3,
-          };
+  const isCartLoading = hasAuth && (cartQueryLoading || (cartQueryFetching && !serverCart));
 
-        return {
-          product: foundProduct,
-          quantity: item.quantity,
-          apiItemId: item.id,
-        };
-      });
+  const cartItems: LocalCartItem[] = useMemo(() => {
+    if (!hasAuth) return localItems;
+
+    const serverItems =
+      serverCart && Array.isArray(serverCart.items)
+        ? serverCart.items.map(mapServerItem)
+        : [];
+
+    // While loading or merging, never hide guest lines behind an empty server cart.
+    if (isCartLoading || mergePending || (localItems.length > 0 && lastError)) {
+      return unionCart(serverItems, localItems);
     }
+
+    if (serverCart && Array.isArray(serverCart.items)) {
+      return serverItems;
+    }
+
     return localItems;
-  }, [hasAuth, serverCart, localItems]);
+  }, [hasAuth, serverCart, localItems, isCartLoading, mergePending, lastError]);
 
   const itemCount = useMemo(
     () => cartItems.reduce((acc, item) => acc + item.quantity, 0),
@@ -120,23 +219,57 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     },
   });
 
+  // Guest → auth: push local lines into the server cart once.
+  useEffect(() => {
+    if (!guestHydrated || !hasAuth || mergingRef.current || localItems.length === 0) return;
+    mergingRef.current = true;
+    setMergePending(true);
+    const toMerge = [...localItems];
+    void (async () => {
+      try {
+        for (const line of toMerge) {
+          const pid = productApiId(line.product);
+          if (pid == null) continue;
+          await api.post('/orders/cart/items/', {
+            product_id: pid,
+            quantity: line.quantity,
+          });
+        }
+        setLocalItems([]);
+        writeGuestCart([]);
+        setLastError('');
+        await queryClient.invalidateQueries({ queryKey: ['cart'] });
+      } catch (err) {
+        setLastError(normalizeError(err));
+      } finally {
+        mergingRef.current = false;
+        setMergePending(false);
+      }
+    })();
+  }, [guestHydrated, hasAuth, localItems, queryClient]);
+
   const addToCart = useCallback(
     async (product: Product, quantity = 1) => {
-      const numId = parseInt(product.id, 10);
-      if (hasAuth && !isNaN(numId)) {
-        await addMutation.mutateAsync({ productId: numId, quantity });
-      } else {
-        setLocalItems((prev) => {
-          const idx = prev.findIndex((i) => i.product.id === product.id);
-          if (idx >= 0) {
-            const next = [...prev];
-            next[idx] = { ...next[idx], quantity: next[idx].quantity + quantity };
-            return next;
-          }
-          return [...prev, { product, quantity }];
-        });
+      setLastError('');
+      const numId = productApiId(product);
+      try {
+        if (hasAuth && numId != null) {
+          await addMutation.mutateAsync({ productId: numId, quantity });
+        } else {
+          setLocalItems((prev) => {
+            const idx = prev.findIndex((i) => i.product.id === product.id);
+            if (idx >= 0) {
+              const next = [...prev];
+              next[idx] = { ...next[idx], quantity: next[idx].quantity + quantity };
+              return next;
+            }
+            return [...prev, { product, quantity }];
+          });
+        }
+        setIsCartOpen(true);
+      } catch (err) {
+        setLastError(normalizeError(err));
       }
-      setIsCartOpen(true);
     },
     [hasAuth, addMutation]
   );
@@ -145,22 +278,25 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     async (productId: string, delta: number) => {
       const item = cartItems.find((i) => i.product.id === productId);
       if (!item) return;
+      setLastError('');
 
       const newQty = item.quantity + delta;
-      if (newQty <= 0) {
-        if (hasAuth && item.apiItemId) {
-          await deleteMutation.mutateAsync(item.apiItemId);
-        } else {
-          setLocalItems((prev) => prev.filter((i) => i.product.id !== productId));
-        }
-      } else {
-        if (hasAuth && item.apiItemId) {
+      try {
+        if (newQty <= 0) {
+          if (hasAuth && item.apiItemId) {
+            await deleteMutation.mutateAsync(item.apiItemId);
+          } else {
+            setLocalItems((prev) => prev.filter((i) => i.product.id !== productId));
+          }
+        } else if (hasAuth && item.apiItemId) {
           await updateMutation.mutateAsync({ itemId: item.apiItemId, quantity: newQty });
         } else {
           setLocalItems((prev) =>
             prev.map((i) => (i.product.id === productId ? { ...i, quantity: newQty } : i))
           );
         }
+      } catch (err) {
+        setLastError(normalizeError(err));
       }
     },
     [cartItems, hasAuth, deleteMutation, updateMutation]
@@ -170,23 +306,36 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     async (productId: string) => {
       const item = cartItems.find((i) => i.product.id === productId);
       if (!item) return;
-
-      if (hasAuth && item.apiItemId) {
-        await deleteMutation.mutateAsync(item.apiItemId);
-      } else {
-        setLocalItems((prev) => prev.filter((i) => i.product.id !== productId));
+      setLastError('');
+      try {
+        if (hasAuth && item.apiItemId) {
+          await deleteMutation.mutateAsync(item.apiItemId);
+        } else {
+          setLocalItems((prev) => prev.filter((i) => i.product.id !== productId));
+        }
+      } catch (err) {
+        setLastError(normalizeError(err));
       }
     },
     [cartItems, hasAuth, deleteMutation]
   );
 
-  const clearCart = useCallback(() => {
+  const clearCart = useCallback(async () => {
     setLocalItems([]);
+    writeGuestCart([]);
     if (hasAuth) {
+      const cart = queryClient.getQueryData<ApiCart>(['cart']) || serverCart;
+      const items = cart?.items || [];
+      await Promise.all(
+        items.map((item) =>
+          api.delete(`/orders/cart/items/${item.id}/`).catch(() => undefined)
+        )
+      );
       void queryClient.invalidateQueries({ queryKey: ['cart'] });
     }
-  }, [hasAuth, queryClient]);
+  }, [hasAuth, queryClient, serverCart]);
 
+  const clearLastError = useCallback(() => setLastError(''), []);
   const openCart = useCallback(() => setIsCartOpen(true), []);
   const closeCart = useCallback(() => setIsCartOpen(false), []);
 
@@ -197,6 +346,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       totalPrice,
       depositRequired,
       isCartOpen,
+      isCartLoading,
       setIsCartOpen,
       openCart,
       closeCart,
@@ -204,6 +354,8 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       updateQuantity,
       removeItem,
       clearCart,
+      lastError,
+      clearLastError,
     }),
     [
       cartItems,
@@ -211,12 +363,15 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       totalPrice,
       depositRequired,
       isCartOpen,
+      isCartLoading,
       openCart,
       closeCart,
       addToCart,
       updateQuantity,
       removeItem,
       clearCart,
+      lastError,
+      clearLastError,
     ]
   );
 
@@ -228,4 +383,3 @@ export function useCart() {
   if (!ctx) throw new Error('useCart must be used within CartProvider');
   return ctx;
 }
-

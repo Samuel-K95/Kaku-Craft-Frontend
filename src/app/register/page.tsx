@@ -4,8 +4,17 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, UserPlus } from 'lucide-react';
+import dynamic from 'next/dynamic';
 import { useAuth } from '@/context/AuthContext';
-import { SeededAccountsCard } from '@/components/auth/SeededAccountsCard';
+
+const SeededAccountsCard =
+  process.env.NODE_ENV === 'development'
+    ? dynamic(
+        () =>
+          import('@/components/auth/SeededAccountsCard').then((m) => m.SeededAccountsCard),
+        { ssr: false }
+      )
+    : null;
 
 export default function RegisterPage() {
   const { register } = useAuth();
@@ -148,7 +157,7 @@ export default function RegisterPage() {
           </Link>
         </p>
 
-        {process.env.NODE_ENV === 'development' && <SeededAccountsCard />}
+        {SeededAccountsCard && <SeededAccountsCard />}
       </div>
     </main>
   );
