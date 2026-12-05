@@ -15,6 +15,7 @@ export const FaqAssistantWidget: React.FC = () => {
     if (!question.trim()) return;
     setLoading(true);
     setError('');
+    setAnswer('');
     try {
       const res = await api.post<{ answer?: string; response?: string; matched?: string }>(
         '/cms/assistant/ask/',

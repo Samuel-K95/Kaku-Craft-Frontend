@@ -21,7 +21,7 @@ const PRODUCT_TYPES = [
   'Other',
 ];
 
-const MAX_INSPIRATION_IMAGES = 4;
+const MAX_INSPIRATION_IMAGES = 1;
 
 interface InspirationPreview {
   id: string;
@@ -94,16 +94,16 @@ export const ContactView: React.FC = () => {
     try {
       const description = `[Category: ${category}] Contact: ${fullName} (${email})\n\nDetails: ${notes.trim()}`;
       const primaryImage = inspirationImages[0]?.file;
-
-      let res: ApiCustomOrder;
-      if (primaryImage) {
-        const formData = new FormData();
-        formData.append('description', description);
-        formData.append('reference_image', primaryImage);
-        res = await api.upload<ApiCustomOrder>('/orders/custom/', formData);
-      } else {
-        res = await api.post<ApiCustomOrder>('/orders/custom/', { description });
+      if (!primaryImage) {
+        setErrorMsg('Please upload at least one reference photo so we can understand your vision.');
+        setIsSubmitting(false);
+        return;
       }
+
+      const formData = new FormData();
+      formData.append('description', description);
+      formData.append('reference_image', primaryImage);
+      const res = await api.upload<ApiCustomOrder>('/orders/custom/', formData);
 
       setCreatedOrder(res);
       setFullName('');
@@ -225,7 +225,7 @@ export const ContactView: React.FC = () => {
                     <div className="p-4 rounded-2xl bg-[#D4A373]/10 border border-[#D4A373]/30 text-xs text-[#2C302E] flex items-center justify-between gap-3">
                       <span>Please sign in to link your custom commission to your account.</span>
                       <Link
-                        href="/signin"
+                        href="/signin?next=%2Fcontact"
                         className="font-bold text-[#B85D43] underline shrink-0 hover:text-[#A04D35]"
                       >
                         Sign In →
@@ -300,10 +300,10 @@ export const ContactView: React.FC = () => {
                   {/* Photo Inspiration Upload */}
                   <div className="space-y-3">
                     <label className="text-[10px] uppercase font-bold tracking-widest text-[#2C302E]/70 font-mono block">
-                      Inspiration Reference Photo
+                      Inspiration Reference Photo <span className="text-[#B85D43]">(required)</span>
                     </label>
                     <p className="text-[11px] text-[#2C302E]/60 font-medium">
-                      Upload pictures of styles, colors, or items you like. This helps us understand what you want.
+                      Upload one reference photo of styles, colors, or items you like.
                     </p>
 
                     <input
