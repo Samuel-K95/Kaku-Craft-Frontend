@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Image from 'next/image';
-import { UploadCloud, CheckCircle, Info, Lock } from 'lucide-react';
+import { UploadCloud, CheckCircle, Info } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCart } from '@/context/CartContext';
@@ -17,20 +17,24 @@ import {
   isInStock,
 } from '@/lib/stock';
 import { formatEtb } from '@/lib/money';
+import { getPaymentMethod, PaymentMethodId } from '@/lib/payment-methods';
+import { PaymentMethodPicker } from '@/components/checkout/PaymentMethodPicker';
 
 export default function CheckoutPage() {
   const router = useRouter();
-  const { items: cartItems, totalPrice, depositRequired, clearCart } = useCart();
+  const { items: cartItems, totalPrice, depositRequired, clearCart, isCartLoading } = useCart();
   const { user, isAuthenticated } = useAuth();
 
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [createdOrder, setCreatedOrder] = useState<ApiOrder | null>(null);
+  const [orderSnapshot, setOrderSnapshot] = useState<typeof cartItems>([]);
 
   // Form State
   const [fullName, setFullName] = useState(user?.fullName || '');
   const [email, setEmail] = useState(user?.email || '');
   const [address, setAddress] = useState('');
   const [notes, setNotes] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethodId>('telebirr');
   const [transactionRef, setTransactionRef] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [discountCode, setDiscountCode] = useState('');
@@ -43,10 +47,32 @@ export default function CheckoutPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  const subtotal = totalPrice;
-  const payableTotal = discountPreview?.total ?? subtotal;
-  const payableDeposit = payableTotal * 0.5;
-  const { maxDays, hasPreOrder } = cartMaxWaitDays(cartItems);
+  useEffect(() => {
+    if (!user) return;
+    setFullName((prev) => prev || user.fullName || '');
+    setEmail((prev) => prev || user.email || '');
+  }, [user]);
+
+  const summaryItems = step === 1 ? cartItems : orderSnapshot.length ? orderSnapshot : cartItems;
+  const snapshotTotal = summaryItems.reduce(
+    (sum, item) => sum + item.product.price * item.quantity,
+    0
+  );
+  const subtotal =
+    createdOrder != null
+      ? Number(createdOrder.total_price)
+      : step === 1
+        ? totalPrice
+        : snapshotTotal;
+  const payableTotal =
+    createdOrder != null
+      ? Number(createdOrder.total_price)
+      : discountPreview?.total ?? subtotal;
+  const payableDeposit =
+    createdOrder != null
+      ? Number(createdOrder.deposit_required)
+      : payableTotal * 0.5;
+  const { maxDays, hasPreOrder } = cartMaxWaitDays(summaryItems);
 
   const applyDiscount = async () => {
     setError('');
@@ -55,9 +81,18 @@ export default function CheckoutPage() {
       return;
     }
     try {
+      const resolveId = (id: string | number | undefined, apiId?: number) => {
+        if (typeof apiId === 'number' && Number.isFinite(apiId)) return apiId;
+        const n = Number(id);
+        if (!Number.isNaN(n) && String(n) === String(id).trim()) return n;
+        return null;
+      };
       const productIds = cartItems
-        .map((i) => Number(i.product.id))
-        .filter((id) => !Number.isNaN(id));
+        .map((i) => resolveId(i.product.id, i.product.apiId))
+        .filter((id): id is number => id != null);
+      const quantities = cartItems
+        .filter((i) => resolveId(i.product.id, i.product.apiId) != null)
+        .map((i) => i.quantity);
       const res = await api.post<{
         savings?: string | number;
         total?: string | number;
@@ -65,7 +100,7 @@ export default function CheckoutPage() {
         valid?: boolean;
       }>(
         '/discounts/validate/',
-        { code: discountCode.trim(), product_ids: productIds },
+        { code: discountCode.trim(), product_ids: productIds, quantities },
         { requiresAuth: false }
       );
       if (res.total !== undefined && res.savings !== undefined) {
@@ -106,6 +141,7 @@ export default function CheckoutPage() {
         discount_code: discountCode.trim() || undefined,
       });
       setCreatedOrder(order);
+      setOrderSnapshot(cartItems);
       setStep(2);
     } catch (err) {
       setError(normalizeError(err));
@@ -126,7 +162,7 @@ export default function CheckoutPage() {
       return;
     }
     if (!file) {
-      setError('Please select an image file of your payment receipt.');
+      setError('Please upload a screenshot of your Telebirr or CBE payment confirmation.');
       return;
     }
 
@@ -134,6 +170,15 @@ export default function CheckoutPage() {
     setLoading(true);
 
     try {
+      const method = getPaymentMethod(paymentMethod);
+      const noteParts = [
+        `Paid via ${method.label}`,
+        `${method.accountLabel}: ${method.accountValue}`,
+      ];
+      if (transactionRef.trim()) {
+        noteParts.push(`Ref: ${transactionRef.trim()}`);
+      }
+
       const formData = new FormData();
       formData.append('image', file);
       formData.append(
@@ -144,13 +189,11 @@ export default function CheckoutPage() {
         ).toFixed(2)
       );
       formData.append('kind', 'deposit');
-      if (transactionRef.trim()) {
-        formData.append('note', `Ref: ${transactionRef.trim()}`);
-      }
+      formData.append('note', noteParts.join(' · '));
 
       await api.upload<ApiPaymentProof>(`/orders/${createdOrder.id}/payment-proofs/`, formData);
 
-      clearCart();
+      await clearCart();
       setStep(3);
     } catch (err) {
       setError(normalizeError(err));
@@ -159,7 +202,16 @@ export default function CheckoutPage() {
     }
   };
 
-  if (cartItems.length === 0 && step !== 3) {
+  if (isCartLoading && step === 1 && !createdOrder) {
+    return (
+      <main className="min-h-[70vh] flex flex-col items-center justify-center text-center space-y-4 px-4 select-none">
+        <h1 className="font-serif text-3xl sm:text-4xl text-[#2C302E]">Loading cart…</h1>
+        <p className="text-sm text-[#2C302E]/60 max-w-sm">Pulling your bag from the studio.</p>
+      </main>
+    );
+  }
+
+  if (cartItems.length === 0 && step === 1 && !createdOrder) {
     return (
       <main className="min-h-[70vh] flex flex-col items-center justify-center text-center space-y-4 px-4 select-none">
         <h1 className="font-serif text-3xl sm:text-4xl text-[#2C302E]">Your Cart is Empty</h1>
@@ -212,7 +264,7 @@ export default function CheckoutPage() {
               <div className="p-4 rounded-2xl bg-[#D4A373]/15 border border-[#D4A373]/30 flex items-center justify-between text-xs">
                 <span className="text-[#2C302E] font-medium">Already have an account?</span>
                 <Link
-                  href="/signin"
+                  href="/signin?next=%2Fcheckout"
                   className="font-bold uppercase tracking-wider text-[#B85D43] hover:underline"
                 >
                   Sign In
@@ -323,10 +375,9 @@ export default function CheckoutPage() {
               <p className="text-sm text-[#2C302E]/60 font-medium">
                 Pay a 50% deposit now (
                 <strong className="text-[#B85D43]">
-                  $
-                  {Number(
-                    createdOrder?.deposit_required ?? payableDeposit
-                  ).toFixed(2)}
+                  {formatEtb(
+                    Number(createdOrder?.deposit_required ?? payableDeposit)
+                  )}
                 </strong>
                 ). After we verify it, in-stock items ship in 1–2 days
                 {hasPreOrder ? `; pre-order items start making and take up to about ${maxDays} days` : ''}
@@ -334,42 +385,37 @@ export default function CheckoutPage() {
               </p>
             </div>
 
-            <div className="bg-white/60 rounded-2xl p-6 border border-[#2C302E]/10 space-y-4">
-              <h3 className="font-serif text-xl">Bank Transfer Details</h3>
-              <div className="space-y-2 text-sm font-mono text-[#2C302E]/80">
-                <p>
-                  Bank: <span className="text-[#2C302E] font-bold">Commercial Bank of Ethiopia</span>
-                </p>
-                <p>
-                  Account Name: <span className="text-[#2C302E] font-bold">Kaku Craft Studio</span>
-                </p>
-                <p>
-                  Account Number: <span className="text-[#2C302E] font-bold">100028394857</span>
-                </p>
-                <p>
-                  Order Ref:{' '}
-                  <span className="text-[#B85D43] font-bold">#{createdOrder?.id}</span>
-                </p>
-              </div>
-            </div>
+            <PaymentMethodPicker
+              value={paymentMethod}
+              onChange={setPaymentMethod}
+              orderRef={createdOrder?.id}
+            />
 
             <div className="space-y-2">
               <label className="text-xs uppercase tracking-widest font-bold text-[#2C302E]/60">
-                Transaction Reference Number (Optional)
+                Transaction / Reference Number (Optional)
               </label>
               <input
                 type="text"
                 value={transactionRef}
                 onChange={(e) => setTransactionRef(e.target.value)}
-                placeholder="e.g. FT263849102"
+                placeholder={
+                  paymentMethod === 'telebirr'
+                    ? 'e.g. Telebirr txn id from SMS'
+                    : 'e.g. CBE FT reference'
+                }
                 className="w-full bg-white/50 border border-[#2C302E]/10 rounded-lg px-4 py-3 focus:outline-none focus:border-[#D4A373] transition-colors"
               />
             </div>
 
             <div className="space-y-4">
               <label className="text-xs uppercase tracking-widest font-bold text-[#2C302E]/60">
-                Upload Payment Proof (Screenshot / Receipt Image)
+                Upload Payment Proof <span className="text-[#B85D43]">(required)</span>
               </label>
+              <p className="text-xs text-[#2C302E]/55 font-medium -mt-2">
+                After you pay with {getPaymentMethod(paymentMethod).shortLabel}, screenshot the
+                confirmation and upload it here — same flow as Nalack-style deposit checkout.
+              </p>
 
               <div className="relative border-2 border-dashed border-[#2C302E]/20 rounded-2xl p-8 hover:bg-white/50 hover:border-[#D4A373] transition-colors group cursor-pointer text-center flex flex-col items-center justify-center">
                 <input
@@ -406,12 +452,18 @@ export default function CheckoutPage() {
             >
               {loading ? 'Submitting Receipt...' : 'Submit Deposit Proof'}
             </button>
-            <button
-              onClick={() => setStep(1)}
-              className="w-full text-center text-xs font-bold uppercase tracking-widest text-[#2C302E]/50 hover:text-[#2C302E] transition-colors"
-            >
-              Back to Shipping
-            </button>
+            {createdOrder ? (
+              <p className="w-full text-center text-xs font-medium text-[#2C302E]/50">
+                Order #{createdOrder.id} is ready for deposit — shipping details are locked.
+              </p>
+            ) : (
+              <button
+                onClick={() => setStep(1)}
+                className="w-full text-center text-xs font-bold uppercase tracking-widest text-[#2C302E]/50 hover:text-[#2C302E] transition-colors"
+              >
+                Back to Shipping
+              </button>
+            )}
           </div>
         )}
 
@@ -466,7 +518,7 @@ export default function CheckoutPage() {
           </h3>
 
           <div className="space-y-6 mb-8 max-h-80 overflow-y-auto pr-1">
-            {cartItems.map((item) => (
+            {summaryItems.map((item) => (
               <div key={item.product.id} className="flex gap-4">
                 <div className="relative w-16 h-20 bg-[#EFEBE4] rounded-md overflow-hidden shrink-0">
                   <Image
@@ -510,7 +562,7 @@ export default function CheckoutPage() {
           <div className="mt-8 bg-[#EFEBE4]/50 p-4 rounded-xl flex gap-3 items-start border border-[#EFEBE4]">
             <Info className="w-5 h-5 text-[#B85D43] shrink-0 mt-0.5" />
             <p className="text-xs text-[#2C302E]/70 leading-relaxed font-medium">
-              {cartFulfillmentNote(cartItems)} Remaining 50% (
+              {cartFulfillmentNote(summaryItems)} Remaining 50% (
               {formatEtb(payableTotal - payableDeposit)}) is paid on delivery.
             </p>
           </div>
