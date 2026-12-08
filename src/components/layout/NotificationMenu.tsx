@@ -2,11 +2,23 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Bell, Check, CheckCheck, Clock, Package, Sparkles, X, MessageSquare, AlertCircle } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { api } from '@/lib/api';
 import { ApiNotification } from '@/types/notifications';
+
+function hrefForNotification(item: ApiNotification): string {
+  const payload = item.payload || {};
+  if (payload.conversation_id != null) return '/account?tab=messages';
+  if (payload.custom_order_id != null) return '/account?tab=custom';
+  if (payload.order_id != null) return '/account?tab=orders';
+  if (item.event.includes('message')) return '/account?tab=messages';
+  if (item.event.includes('custom')) return '/account?tab=custom';
+  if (item.event.includes('order') || item.event.includes('payment')) return '/account?tab=orders';
+  return '/account';
+}
 
 function formatNotificationTime(dateStr: string) {
   const date = new Date(dateStr);
@@ -28,12 +40,17 @@ function getEventIcon(event: string) {
 
 export const NotificationMenu: React.FC = () => {
   const { isAuthenticated } = useAuth();
+  const router = useRouter();
   const queryClient = useQueryClient();
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   // Fetch notifications
-  const { data: notifications = [] } = useQuery<ApiNotification[]>({
+  const {
+    data: notifications = [],
+    isError: notificationsError,
+    refetch: refetchNotifications,
+  } = useQuery<ApiNotification[]>({
     queryKey: ['notifications'],
     queryFn: () => api.get<ApiNotification[]>('/notifications/'),
     enabled: isAuthenticated,
@@ -119,7 +136,18 @@ export const NotificationMenu: React.FC = () => {
 
           {/* List */}
           <div className="max-h-[380px] overflow-y-auto divide-y divide-[#EFEBE4]/60">
-            {notifications.length === 0 ? (
+            {notificationsError ? (
+              <div className="py-10 text-center text-xs text-[#B85D43] font-medium space-y-3 px-4">
+                <p>Couldn’t load notifications.</p>
+                <button
+                  type="button"
+                  onClick={() => void refetchNotifications()}
+                  className="text-[10px] uppercase tracking-widest font-bold underline"
+                >
+                  Retry
+                </button>
+              </div>
+            ) : notifications.length === 0 ? (
               <div className="py-12 text-center text-xs text-[#2C302E]/50 font-medium space-y-1">
                 <Bell className="w-6 h-6 mx-auto mb-2 text-[#2C302E]/30" />
                 <p>No notifications yet</p>
@@ -133,6 +161,8 @@ export const NotificationMenu: React.FC = () => {
                     key={item.id}
                     onClick={() => {
                       if (!item.is_read) markReadMutation.mutate(item.id);
+                      setIsOpen(false);
+                      router.push(hrefForNotification(item));
                     }}
                     className={`p-4 flex items-start gap-3 transition-colors cursor-pointer ${
                       item.is_read ? 'bg-transparent hover:bg-[#EFEBE4]/40' : 'bg-[#B85D43]/5 hover:bg-[#B85D43]/10'

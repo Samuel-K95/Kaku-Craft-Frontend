@@ -22,7 +22,12 @@ export const InboxPanel: React.FC<{
   const [liveMessages, setLiveMessages] = useState<ApiMessage[]>([]);
   const wsRef = useRef<WebSocket | null>(null);
 
-  const { data: conversations = [], isLoading } = useQuery({
+  const {
+    data: conversations = [],
+    isLoading,
+    isError: conversationsError,
+    refetch: refetchConversations,
+  } = useQuery({
     queryKey: ['conversations'],
     queryFn: () => api.get<ApiConversation[]>('/messaging/conversations/'),
   });
@@ -70,12 +75,16 @@ export const InboxPanel: React.FC<{
   }, [activeId]);
 
   const createMutation = useMutation({
-    mutationFn: () =>
-      api.post<ApiConversation>('/messaging/conversations/', {
-        subject: subject || 'Support',
-        body: body || 'Hello',
+    mutationFn: () => {
+      if (!body.trim()) {
+        throw new Error('Please write a message before starting a conversation.');
+      }
+      return api.post<ApiConversation>('/messaging/conversations/', {
+        subject: subject.trim() || 'Support',
+        body: body.trim(),
         order_id: linkedOrderId,
-      }),
+      });
+    },
     onSuccess: (conv) => {
       void queryClient.invalidateQueries({ queryKey: ['conversations'] });
       setActiveId(conv.id);
@@ -117,6 +126,18 @@ export const InboxPanel: React.FC<{
         </div>
         <div className="max-h-[480px] overflow-y-auto">
           {isLoading && <p className="p-4 text-xs text-[#2C302E]/50">Loading…</p>}
+          {conversationsError && (
+            <div className="p-4 space-y-2 text-center">
+              <p className="text-xs text-[#B85D43]">Couldn’t load conversations.</p>
+              <button
+                type="button"
+                onClick={() => void refetchConversations()}
+                className="text-[10px] uppercase tracking-widest font-bold text-[#B85D43] underline"
+              >
+                Retry
+              </button>
+            </div>
+          )}
           {conversations.map((c) => (
             <button
               key={c.id}
