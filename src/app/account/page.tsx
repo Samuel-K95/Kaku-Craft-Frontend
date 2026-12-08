@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -21,10 +21,14 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { api, normalizeError } from '@/lib/api';
+import { formatEtb } from '@/lib/money';
+import { formatDateOnly } from '@/lib/dates';
+import { getPaymentMethod, PaymentMethodId } from '@/lib/payment-methods';
 import { ApiCustomOrder, ApiOrder, ApiPaymentProof } from '@/types/orders';
 import { ApiTelegramLink } from '@/types/notifications';
 import { ApiWishlistItem } from '@/types/reviews';
 import { InboxPanel } from '@/components/messaging/InboxPanel';
+import { PaymentMethodPicker } from '@/components/checkout/PaymentMethodPicker';
 import { Send } from 'lucide-react';
 
 type TabView = 'orders' | 'custom' | 'wishlist' | 'messages' | 'profile';
@@ -35,10 +39,45 @@ export default function AccountPage() {
   const { user, isAuthenticated, isLoading: authLoading, logout, refreshProfile } = useAuth();
   const [activeTab, setActiveTab] = useState<TabView>('orders');
 
-  // Proof Upload Modal State
+  const applyTabFromUrl = React.useCallback(() => {
+    const tab = new URLSearchParams(window.location.search).get('tab');
+    if (
+      tab === 'orders' ||
+      tab === 'custom' ||
+      tab === 'wishlist' ||
+      tab === 'messages' ||
+      tab === 'profile'
+    ) {
+      setActiveTab(tab);
+    }
+  }, []);
+
+  useEffect(() => {
+    applyTabFromUrl();
+    const onNav = () => applyTabFromUrl();
+    window.addEventListener('popstate', onNav);
+    // Soft nav from notification deep-links while already on /account.
+    const id = window.setInterval(applyTabFromUrl, 400);
+    return () => {
+      window.removeEventListener('popstate', onNav);
+      window.clearInterval(id);
+    };
+  }, [applyTabFromUrl]);
+
+  const selectTab = (tab: TabView) => {
+    setActiveTab(tab);
+    const url = new URL(window.location.href);
+    url.searchParams.set('tab', tab);
+    window.history.replaceState({}, '', url.toString());
+  };
+
+  // Proof Upload Modal State (standard or custom order)
   const [proofModalOrder, setProofModalOrder] = useState<ApiOrder | null>(null);
+  const [proofModalCustom, setProofModalCustom] = useState<ApiCustomOrder | null>(null);
   const [proofFile, setProofFile] = useState<File | null>(null);
   const [proofAmount, setProofAmount] = useState('');
+  const [proofPaymentMethod, setProofPaymentMethod] = useState<PaymentMethodId>('telebirr');
+  const [proofTxnRef, setProofTxnRef] = useState('');
   const [proofLoading, setProofLoading] = useState(false);
   const [proofError, setProofError] = useState('');
 
@@ -55,7 +94,11 @@ export default function AccountPage() {
   const [passwordMsg, setPasswordMsg] = useState('');
 
   // Telegram Notifications Link State
-  const { data: telegramLink, refetch: refetchTelegram } = useQuery<ApiTelegramLink>({
+  const {
+    data: telegramLink,
+    isError: telegramError,
+    refetch: refetchTelegram,
+  } = useQuery<ApiTelegramLink>({
     queryKey: ['telegram-link'],
     queryFn: () => api.get<ApiTelegramLink>('/notifications/telegram/link/'),
     enabled: isAuthenticated,
@@ -70,14 +113,24 @@ export default function AccountPage() {
   const [passwordError, setPasswordError] = useState('');
 
   // Queries for live standard and custom orders
-  const { data: myOrders = [], isLoading: ordersLoading } = useQuery<ApiOrder[]>({
+  const {
+    data: myOrders = [],
+    isLoading: ordersLoading,
+    isError: ordersError,
+    refetch: refetchOrders,
+  } = useQuery<ApiOrder[]>({
     queryKey: ['orders'],
     queryFn: () => api.get<ApiOrder[]>('/orders/'),
     enabled: isAuthenticated,
     staleTime: 30 * 1000,
   });
 
-  const { data: wishlist = [], isLoading: wishlistLoading } = useQuery<ApiWishlistItem[]>({
+  const {
+    data: wishlist = [],
+    isLoading: wishlistLoading,
+    isError: wishlistError,
+    refetch: refetchWishlist,
+  } = useQuery<ApiWishlistItem[]>({
     queryKey: ['wishlist'],
     queryFn: () => api.get<ApiWishlistItem[]>('/reviews/wishlist/'),
     enabled: isAuthenticated,
@@ -88,7 +141,12 @@ export default function AccountPage() {
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['wishlist'] }),
   });
 
-  const { data: myCustom = [], isLoading: customLoading } = useQuery<ApiCustomOrder[]>({
+  const {
+    data: myCustom = [],
+    isLoading: customLoading,
+    isError: customError,
+    refetch: refetchCustom,
+  } = useQuery<ApiCustomOrder[]>({
     queryKey: ['custom-orders'],
     queryFn: () => api.get<ApiCustomOrder[]>('/orders/custom/'),
     enabled: isAuthenticated,
@@ -100,6 +158,9 @@ export default function AccountPage() {
     mutationFn: (orderId: number) => api.post(`/orders/custom/${orderId}/confirm/`),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['custom-orders'] });
+    },
+    onError: (err) => {
+      setProofError(normalizeError(err));
     },
   });
 
@@ -130,16 +191,40 @@ export default function AccountPage() {
   };
 
   const handleOpenProofModal = (order: ApiOrder) => {
+    setProofModalCustom(null);
     setProofModalOrder(order);
-    const needed = order.status === 'delivered' ? order.remaining_amount : order.deposit_required;
+    const needed =
+      order.status === 'delivered' || order.status === 'in_progress'
+        ? order.remaining_amount
+        : order.deposit_required;
     setProofAmount(needed || '0');
     setProofFile(null);
+    setProofPaymentMethod('telebirr');
+    setProofTxnRef('');
+    setProofError('');
+  };
+
+  const handleOpenCustomProofModal = (order: ApiCustomOrder, kind: 'deposit' | 'remaining' = 'deposit') => {
+    setProofModalOrder(null);
+    setProofModalCustom(order);
+    const amount =
+      kind === 'remaining'
+        ? order.remaining_amount
+        : order.deposit_required || order.remaining_amount;
+    setProofAmount(amount || '0');
+    setProofFile(null);
+    setProofPaymentMethod('telebirr');
+    setProofTxnRef('');
     setProofError('');
   };
 
   const handleSubmitProof = async () => {
-    if (!proofModalOrder || !proofFile) {
+    if (!proofFile) {
       setProofError('Please choose a screenshot or photo of your payment receipt.');
+      return;
+    }
+    if (!proofModalOrder && !proofModalCustom) {
+      setProofError('No order selected for payment proof.');
       return;
     }
 
@@ -147,21 +232,41 @@ export default function AccountPage() {
     setProofError('');
 
     try {
+      const method = getPaymentMethod(proofPaymentMethod);
+      const noteParts = [
+        `Paid via ${method.label}`,
+        `${method.accountLabel}: ${method.accountValue}`,
+      ];
+      if (proofTxnRef.trim()) {
+        noteParts.push(`Ref: ${proofTxnRef.trim()}`);
+      }
+
       const formData = new FormData();
       formData.append('image', proofFile);
       formData.append('amount', proofAmount);
-      formData.append(
-        'kind',
-        proofModalOrder.status === 'delivered' ? 'remaining' : 'deposit'
-      );
+      formData.append('note', noteParts.join(' · '));
 
-      await api.upload<ApiPaymentProof>(
-        `/orders/${proofModalOrder.id}/payment-proofs/`,
-        formData
-      );
-
-      setProofModalOrder(null);
-      void queryClient.invalidateQueries({ queryKey: ['orders'] });
+      if (proofModalCustom) {
+        await api.upload(
+          `/orders/custom/${proofModalCustom.id}/payment-proofs/`,
+          formData
+        );
+        setProofModalCustom(null);
+        void queryClient.invalidateQueries({ queryKey: ['custom-orders'] });
+      } else if (proofModalOrder) {
+        formData.append(
+          'kind',
+          proofModalOrder.status === 'delivered' || proofModalOrder.status === 'in_progress'
+            ? 'remaining'
+            : 'deposit'
+        );
+        await api.upload<ApiPaymentProof>(
+          `/orders/${proofModalOrder.id}/payment-proofs/`,
+          formData
+        );
+        setProofModalOrder(null);
+        void queryClient.invalidateQueries({ queryKey: ['orders'] });
+      }
     } catch (err) {
       setProofError(normalizeError(err));
     } finally {
@@ -304,7 +409,7 @@ export default function AccountPage() {
                   return (
                     <button
                       key={tab.id}
-                      onClick={() => setActiveTab(tab.id)}
+                      onClick={() => selectTab(tab.id)}
                       className={`w-full flex items-center space-x-3 px-5 py-3.5 rounded-full text-left transition-all duration-300 ${
                         isActive
                           ? 'bg-[#B85D43] text-white shadow-sm'
@@ -347,6 +452,17 @@ export default function AccountPage() {
 
                 {ordersLoading ? (
                   <p className="text-sm text-[#2C302E]/60 animate-pulse">Loading orders...</p>
+                ) : ordersError ? (
+                  <div className="rounded-[28px] border border-[#B85D43]/20 bg-[#B85D43]/10 p-8 text-center space-y-3">
+                    <p className="text-sm font-medium text-[#B85D43]">Couldn’t load orders.</p>
+                    <button
+                      type="button"
+                      onClick={() => void refetchOrders()}
+                      className="text-[10px] uppercase tracking-widest font-bold text-[#B85D43] underline"
+                    >
+                      Retry
+                    </button>
+                  </div>
                 ) : myOrders.length === 0 ? (
                   <div className="rounded-[28px] border border-[#EFEBE4] bg-[#EFEBE4]/40 p-12 text-center space-y-4">
                     <p className="font-serif text-2xl text-[#2C302E]">No orders yet.</p>
@@ -380,6 +496,32 @@ export default function AccountPage() {
                                   day: 'numeric',
                                 })}
                               </p>
+                              {(order.estimated_ready_at ||
+                                order.queue_position ||
+                                typeof order.estimated_days_remaining === 'number') && (
+                                <p className="text-xs font-medium text-[#52796F] mt-2">
+                                  {order.estimated_ready_at
+                                    ? `Estimated ready ~ ${formatDateOnly(order.estimated_ready_at, {
+                                        month: 'short',
+                                        day: 'numeric',
+                                        year: 'numeric',
+                                      })}`
+                                    : 'In production queue'}
+                                  {typeof order.estimated_days_remaining === 'number'
+                                    ? ` · ~${order.estimated_days_remaining} day${
+                                        order.estimated_days_remaining === 1 ? '' : 's'
+                                      } left`
+                                    : ''}
+                                  {order.queue_position
+                                    ? ` · queue #${order.queue_position}`
+                                    : ''}
+                                </p>
+                              )}
+                              {(order.estimated_ready_at || order.queue_position) && (
+                                <p className="text-[10px] text-[#2C302E]/40 mt-1">
+                                  Queue-based studio estimate — updates daily as work stays on schedule.
+                                </p>
+                              )}
                             </div>
                             <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
                               <div
@@ -399,11 +541,11 @@ export default function AccountPage() {
                                     {item.product_name}
                                   </h4>
                                   <p className="text-[10px] uppercase tracking-widest font-bold text-[#2C302E]/50">
-                                    Qty: {item.quantity} · ${parseFloat(item.unit_price).toFixed(2)} each
+                                    Qty: {item.quantity} · {formatEtb(parseFloat(item.unit_price))} each
                                   </p>
                                 </div>
                                 <p className="font-mono text-sm font-bold text-[#2C302E]">
-                                  ${parseFloat(item.line_total).toFixed(2)}
+                                  {formatEtb(parseFloat(item.line_total))}
                                 </p>
                               </div>
                             ))}
@@ -412,10 +554,10 @@ export default function AccountPage() {
                           <div className="mt-6 pt-5 border-t border-[#EFEBE4] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
                             <div className="font-mono text-sm font-bold">
                               <span className="text-[#2C302E]/50 font-medium">Total </span>
-                              <span className="text-[#2C302E]">${parseFloat(order.total_price).toFixed(2)}</span>
+                              <span className="text-[#2C302E]">{formatEtb(parseFloat(order.total_price))}</span>
                               <span className="mx-2 text-[#EFEBE4]">·</span>
                               <span className="text-[#2C302E]/50 font-medium">Paid </span>
-                              <span className="text-[#B85D43]">${parseFloat(order.amount_paid).toFixed(2)}</span>
+                              <span className="text-[#B85D43]">{formatEtb(parseFloat(order.amount_paid))}</span>
                             </div>
 
                             <div className="flex items-center gap-3">
@@ -428,7 +570,8 @@ export default function AccountPage() {
                                 </button>
                               )}
 
-                              {order.status === 'delivered' && !order.is_fully_paid && (
+                              {(order.status === 'delivered' || order.status === 'in_progress') &&
+                                !order.is_fully_paid && (
                                 <button
                                   onClick={() => handleOpenProofModal(order)}
                                   className="bg-[#52796F] text-white px-6 py-3 rounded-full text-[10px] font-bold tracking-widest uppercase hover:bg-[#43645c] transition-colors"
@@ -467,7 +610,19 @@ export default function AccountPage() {
                 {wishlistLoading && (
                   <p className="text-sm text-[#2C302E]/50">Loading wishlist…</p>
                 )}
-                {!wishlistLoading && wishlist.length === 0 && (
+                {wishlistError && (
+                  <div className="rounded-[28px] border border-[#B85D43]/20 bg-[#B85D43]/10 p-6 text-center space-y-2">
+                    <p className="text-sm text-[#B85D43]">Couldn’t load wishlist.</p>
+                    <button
+                      type="button"
+                      onClick={() => void refetchWishlist()}
+                      className="text-[10px] uppercase tracking-widest font-bold text-[#B85D43] underline"
+                    >
+                      Retry
+                    </button>
+                  </div>
+                )}
+                {!wishlistLoading && !wishlistError && wishlist.length === 0 && (
                   <div className="rounded-[28px] border border-[#EFEBE4] bg-[#EFEBE4]/40 p-10 text-center">
                     <p className="font-serif text-2xl">Your wishlist is empty.</p>
                     <Link
@@ -496,14 +651,15 @@ export default function AccountPage() {
                         <div className="min-w-0 flex-1">
                           <p className="font-serif text-lg font-bold truncate">{p?.name || `Product #${item.product}`}</p>
                           <p className="font-mono text-sm font-bold text-[#B85D43] mt-1">
-                            $
-                            {typeof p?.price === 'string'
-                              ? parseFloat(p.price).toFixed(2)
-                              : Number(p?.price || 0).toFixed(2)}
+                            {formatEtb(
+                              typeof p?.price === 'string'
+                                ? parseFloat(p.price)
+                                : Number(p?.price || 0)
+                            )}
                           </p>
                           <div className="flex gap-2 mt-3">
                             <Link
-                              href={`/shop/${item.product}`}
+                              href={`/shop/${p?.slug || item.product}`}
                               className="px-3 py-1.5 rounded-full bg-[#2C302E] text-white text-[10px] uppercase tracking-widest font-bold"
                             >
                               View
@@ -543,6 +699,17 @@ export default function AccountPage() {
 
                 {customLoading ? (
                   <p className="text-sm text-[#2C302E]/60 animate-pulse">Loading bespoke orders...</p>
+                ) : customError ? (
+                  <div className="rounded-[28px] border border-[#B85D43]/20 bg-[#B85D43]/10 p-8 text-center space-y-3">
+                    <p className="text-sm font-medium text-[#B85D43]">Couldn’t load custom orders.</p>
+                    <button
+                      type="button"
+                      onClick={() => void refetchCustom()}
+                      className="text-[10px] uppercase tracking-widest font-bold text-[#B85D43] underline"
+                    >
+                      Retry
+                    </button>
+                  </div>
                 ) : myCustom.length === 0 ? (
                   <div className="rounded-[28px] border border-[#EFEBE4] bg-[#EFEBE4]/40 p-12 text-center space-y-4">
                     <p className="font-serif text-2xl text-[#2C302E]">No custom requests yet.</p>
@@ -611,19 +778,42 @@ export default function AccountPage() {
                                       Quoted Price
                                     </p>
                                     <p className="font-mono font-bold text-xl text-[#2C302E]">
-                                      ${parseFloat(order.quoted_price).toFixed(2)}
+                                      {formatEtb(parseFloat(order.quoted_price))}
                                     </p>
                                   </div>
                                 )}
                               </div>
 
-                              <div className="flex items-center gap-3">
+                              <div className="flex items-center gap-3 flex-wrap">
                                 {order.status === 'approved' && !order.customer_confirmed && (
                                   <button
                                     onClick={() => confirmQuoteMutation.mutate(order.id)}
-                                    className="bg-[#B85D43] text-white px-6 py-3 rounded-full text-[10px] font-bold tracking-widest uppercase hover:bg-[#9c4d37] transition-colors"
+                                    disabled={confirmQuoteMutation.isPending}
+                                    className="bg-[#B85D43] text-white px-6 py-3 rounded-full text-[10px] font-bold tracking-widest uppercase hover:bg-[#9c4d37] transition-colors disabled:opacity-50"
                                   >
                                     Accept & Confirm Quote
+                                  </button>
+                                )}
+                                {(order.status === 'awaiting_payment' ||
+                                  order.status === 'payment_submitted') && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleOpenCustomProofModal(order, 'deposit')}
+                                    className="inline-flex items-center gap-2 bg-[#2C302E] text-white px-6 py-3 rounded-full text-[10px] font-bold tracking-widest uppercase hover:bg-[#1a1c1b] transition-colors"
+                                  >
+                                    <UploadCloud className="w-3.5 h-3.5" />
+                                    Upload Deposit Proof
+                                  </button>
+                                )}
+                                {order.status === 'in_progress' &&
+                                  Number(order.remaining_amount || 0) > 0 && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleOpenCustomProofModal(order, 'remaining')}
+                                    className="inline-flex items-center gap-2 bg-[#52796F] text-white px-6 py-3 rounded-full text-[10px] font-bold tracking-widest uppercase hover:bg-[#43645c] transition-colors"
+                                  >
+                                    <UploadCloud className="w-3.5 h-3.5" />
+                                    Upload Remaining Payment
                                   </button>
                                 )}
                                 <Link
@@ -855,12 +1045,20 @@ export default function AccountPage() {
                           Tap below to open Telegram and start @{telegramLink?.bot_username || 'KakuCraftBot'}.
                         </p>
                       </div>
-                      {telegramLink?.deep_link ? (
+                      {telegramError ? (
+                        <button
+                          type="button"
+                          onClick={() => void refetchTelegram()}
+                          className="px-6 py-3 rounded-full border border-[#B85D43]/30 text-[#B85D43] text-[10px] font-bold uppercase tracking-widest"
+                        >
+                          Retry link
+                        </button>
+                      ) : telegramLink?.deep_link ? (
                         <a
                           href={telegramLink.deep_link}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-[#229ED9] text-white text-[10px] font-bold tracking-widest uppercase hover:bg-[#1E8BC3] transition-colors shadow-sm shrink-0"
+                          className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-[#229ED9] text-white text-[10px] uppercase tracking-widest font-bold hover:bg-[#1E8BC3] transition-colors shadow-sm shrink-0"
                         >
                           <Send className="w-3.5 h-3.5" />
                           <span>Open in Telegram</span>
@@ -884,13 +1082,16 @@ export default function AccountPage() {
       </div>
 
       {/* PAYMENT PROOF UPLOAD MODAL */}
-      {proofModalOrder && (
+      {(proofModalOrder || proofModalCustom) && (
         <div className="fixed inset-0 bg-[#2C302E]/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="bg-[#FDFBF7] rounded-[32px] max-w-md w-full p-8 border border-[#EFEBE4] shadow-2xl space-y-6">
             <div className="flex items-center justify-between pb-4 border-b border-[#EFEBE4]">
               <h3 className="font-serif text-2xl text-[#2C302E]">Upload Payment Proof</h3>
               <button
-                onClick={() => setProofModalOrder(null)}
+                onClick={() => {
+                  setProofModalOrder(null);
+                  setProofModalCustom(null);
+                }}
                 className="p-2 hover:bg-[#EFEBE4] rounded-full transition-colors"
               >
                 <X className="w-5 h-5 text-[#2C302E]" />
@@ -905,14 +1106,36 @@ export default function AccountPage() {
 
             <div className="space-y-2">
               <p className="text-xs uppercase tracking-widest font-bold text-[#2C302E]/60">
-                Order #{proofModalOrder.id}
+                {proofModalCustom ? 'Custom' : 'Order'} #
+                {proofModalCustom?.id ?? proofModalOrder?.id}
               </p>
               <p className="font-mono text-2xl text-[#B85D43] font-bold">
-                ${parseFloat(proofAmount).toFixed(2)}
+                {formatEtb(parseFloat(proofAmount || '0'))}
               </p>
-              <p className="text-xs text-[#2C302E]/60">
-                Commercial Bank of Ethiopia · Acct 100028394857 (Kaku Craft Studio)
-              </p>
+            </div>
+
+            <PaymentMethodPicker
+              value={proofPaymentMethod}
+              onChange={setProofPaymentMethod}
+              orderRef={proofModalCustom?.id ?? proofModalOrder?.id}
+              compact
+            />
+
+            <div className="space-y-2">
+              <label className="text-[10px] uppercase tracking-widest font-bold text-[#2C302E]/60">
+                Transaction / Reference Number (Optional)
+              </label>
+              <input
+                type="text"
+                value={proofTxnRef}
+                onChange={(e) => setProofTxnRef(e.target.value)}
+                placeholder={
+                  proofPaymentMethod === 'telebirr'
+                    ? 'Telebirr txn id from SMS'
+                    : 'CBE FT reference'
+                }
+                className="w-full bg-white border border-[#EFEBE4] rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-[#D4A373]"
+              />
             </div>
 
             <div className="relative border-2 border-dashed border-[#2C302E]/20 rounded-2xl p-6 text-center hover:bg-[#EFEBE4]/40 transition-colors cursor-pointer">

@@ -5,10 +5,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, Play, Clock } from 'lucide-react';
 import { adminInputClass, adminLabelClass } from '@/components/admin/SlideOverForm';
 import { api, normalizeError } from '@/lib/api';
+import { formatDateOnly } from '@/lib/dates';
+import { formatEtb } from '@/lib/money';
 import { ApiOrder } from '@/types/orders';
 
 type ProdFilter = 'not_started' | 'in_progress' | 'completed' | 'all';
-type SortMode = 'oldest' | 'newest' | 'eta';
+type SortMode = 'queue' | 'oldest' | 'newest' | 'eta';
 
 const PROD_FILTERS: { id: ProdFilter; label: string }[] = [
   { id: 'all', label: 'All' },
@@ -39,7 +41,7 @@ function ProdBadge({ status }: { status: string }) {
 export default function ExpertPage() {
   const queryClient = useQueryClient();
   const [prodFilter, setProdFilter] = useState<ProdFilter>('all');
-  const [sortMode, setSortMode] = useState<SortMode>('oldest');
+  const [sortMode, setSortMode] = useState<SortMode>('queue');
   const [daysDraft, setDaysDraft] = useState<Record<number, string>>({});
   const [error, setError] = useState('');
 
@@ -68,13 +70,25 @@ export default function ExpertPage() {
       list = list.filter((o) => (o.production_status || 'not_started') === prodFilter);
     }
     list.sort((a, b) => {
+      if (sortMode === 'queue') {
+        const ap = a.queue_position ?? 9999;
+        const bp = b.queue_position ?? 9999;
+        if (ap !== bp) return ap - bp;
+        const ae = a.queue_entered_at ? new Date(a.queue_entered_at).getTime() : 0;
+        const be = b.queue_entered_at ? new Date(b.queue_entered_at).getTime() : 0;
+        return ae - be;
+      }
       if (sortMode === 'newest') {
         return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
       }
       if (sortMode === 'eta') {
-        const ae = a.estimated_completion_days ?? 999;
-        const be = b.estimated_completion_days ?? 999;
-        return ae - be;
+        const ae = a.estimated_ready_at
+          ? new Date(a.estimated_ready_at).getTime()
+          : a.estimated_days_remaining ?? 999;
+        const be = b.estimated_ready_at
+          ? new Date(b.estimated_ready_at).getTime()
+          : b.estimated_days_remaining ?? 999;
+        return Number(ae) - Number(be);
       }
       return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
     });
@@ -146,6 +160,7 @@ export default function ExpertPage() {
           onChange={(e) => setSortMode(e.target.value as SortMode)}
           className="rounded-full bg-[#FDFBF7] border border-[#EFEBE4] px-4 py-2.5 text-[10px] uppercase tracking-widest font-bold text-[#2C302E] focus:outline-none focus:border-[#D4A373]"
         >
+          <option value="queue">Queue Order</option>
           <option value="oldest">Oldest First</option>
           <option value="newest">Newest First</option>
           <option value="eta">Soonest ETA</option>
@@ -167,7 +182,12 @@ export default function ExpertPage() {
 
         {myJobs.map((order) => {
           const status = order.production_status || 'not_started';
-          const suggested = order.estimated_completion_days || 7;
+          const suggested =
+            order.production_days_override ||
+            order.effective_production_days ||
+            order.production_days_base ||
+            order.estimated_completion_days ||
+            7;
           const draftDays = daysDraft[order.id] ?? String(suggested);
 
           return (
@@ -179,12 +199,22 @@ export default function ExpertPage() {
                 <div>
                   <p className="font-mono text-xs font-bold uppercase tracking-widest mb-2">
                     Order #{order.id}
+                    {order.queue_position ? ` · Queue #${order.queue_position}` : ''}
                   </p>
                   <p className="text-xs font-medium text-[#2C302E]/50">
                     Ordered {new Date(order.created_at).toLocaleDateString()}
-                    {order.estimated_completion_days
-                      ? ` · ~${order.estimated_completion_days} days`
+                    {order.estimated_ready_at
+                      ? ` · ready ~${formatDateOnly(order.estimated_ready_at)}`
                       : ''}
+                    {typeof order.estimated_days_remaining === 'number'
+                      ? ` · ~${order.estimated_days_remaining}d left`
+                      : ''}
+                  </p>
+                  <p className="text-[10px] font-medium text-[#2C302E]/40 mt-1">
+                    Job length:{' '}
+                    {order.production_days_override
+                      ? `${order.production_days_override}d (override)`
+                      : `${order.production_days_base || suggested}d base`}
                   </p>
                 </div>
                 <ProdBadge status={status} />
@@ -196,7 +226,7 @@ export default function ExpertPage() {
                     <div className="min-w-0 flex-1">
                       <p className="font-serif text-lg font-bold truncate">{item.product_name}</p>
                       <p className="text-[10px] uppercase tracking-widest font-bold text-[#2C302E]/50 mt-1">
-                        Qty {item.quantity} · ${item.line_total}
+                        Qty {item.quantity} · {formatEtb(item.line_total)}
                       </p>
                     </div>
                   </div>
@@ -219,7 +249,7 @@ export default function ExpertPage() {
                   </div>
                   <p className="text-[10px] font-medium text-[#2C302E]/45 mt-2 flex items-center gap-1">
                     <Clock className="w-3 h-3" />
-                    Set how many days you need before finishing this job.
+                    Overrides this job’s length and recalculates everyone behind you in the queue.
                   </p>
                 </div>
               )}

@@ -3,6 +3,9 @@ export interface ApiCartItem {
   product: number;
   product_name: string;
   product_slug: string;
+  product_image?: string;
+  stock_quantity?: number;
+  production_days?: number;
   quantity: number;
   unit_price: string;
   subtotal: string;
@@ -32,6 +35,7 @@ export interface ApiPaymentProof {
   amount: string;
   kind: 'deposit' | 'remaining' | 'full';
   status: 'pending' | 'approved' | 'rejected';
+  customer_note?: string;
   admin_note?: string;
   reviewed_at?: string | null;
   created_at: string;
@@ -59,6 +63,14 @@ export interface ApiOrder {
   payment_proofs: ApiPaymentProof[];
   assigned_expert?: number | null;
   assigned_expert_name?: string | null;
+  assigned_at?: string | null;
+  queue_entered_at?: string | null;
+  production_days_base?: number | null;
+  production_days_override?: number | null;
+  effective_production_days?: number | null;
+  estimated_ready_at?: string | null;
+  queue_position?: number | null;
+  estimated_days_remaining?: number | null;
   estimated_completion_days?: number | null;
   expert_started_at?: string | null;
   expert_completed_at?: string | null;
@@ -67,12 +79,22 @@ export interface ApiOrder {
   updated_at: string;
 }
 
+export interface ApiExpertWorkload {
+  expert_id: number;
+  expert_name: string;
+  expert_email: string;
+  open_jobs: number;
+  projected_clear_date: string | null;
+  total_production_days: number;
+}
+
 export interface ApiCustomOrderPaymentProof {
   id: number;
   custom_order: number;
   image: string;
   amount: string;
   status: 'pending' | 'approved' | 'rejected';
+  customer_note?: string;
   admin_note?: string;
   reviewed_at?: string | null;
   created_at: string;

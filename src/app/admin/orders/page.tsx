@@ -1,14 +1,15 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Check, X, Eye } from 'lucide-react';
 import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
 import { StatusBadge } from '@/components/admin/StatusBadge';
 import { adminInputClass, adminLabelClass } from '@/components/admin/SlideOverForm';
 import { api, normalizeError } from '@/lib/api';
-import { ApiOrder, ApiPaymentProof } from '@/types/orders';
+import { ApiExpertWorkload, ApiOrder, ApiPaymentProof } from '@/types/orders';
 import { OrderStatus } from '@/types';
+import { formatDateOnly } from '@/lib/dates';
 import { formatEtb } from '@/lib/money';
 
 const STATUS_FILTERS: { id: OrderStatus | 'all' | 'cancelled'; label: string }[] = [
@@ -44,12 +45,25 @@ export default function AdminOrdersPage() {
     queryFn: () => api.get<{ id: number; full_name: string; role: string }[]>('/users/manage/?role=expert'),
   });
 
+  const { data: workload = [] } = useQuery({
+    queryKey: ['experts-workload'],
+    queryFn: () => api.get<ApiExpertWorkload[]>('/orders/experts/workload/'),
+    staleTime: 30 * 1000,
+  });
+
+  const workloadById = useMemo(() => {
+    const map = new Map<number, ApiExpertWorkload>();
+    for (const row of workload) map.set(row.expert_id, row);
+    return map;
+  }, [workload]);
+
   const assignMutation = useMutation({
     mutationFn: (vars: { orderId: number; expertId: number }) =>
       api.post(`/orders/${vars.orderId}/assign-expert/`, { expert_id: vars.expertId }),
     onSuccess: () => {
       setActionError('');
       void queryClient.invalidateQueries({ queryKey: ['admin-orders'] });
+      void queryClient.invalidateQueries({ queryKey: ['experts-workload'] });
     },
     onError: (err) => setActionError(normalizeError(err)),
   });
@@ -62,6 +76,7 @@ export default function AdminOrdersPage() {
       }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['admin-orders'] });
+      void queryClient.invalidateQueries({ queryKey: ['experts-workload'] });
       setReviewProof(null);
       setAdminNote('');
     },
@@ -75,6 +90,7 @@ export default function AdminOrdersPage() {
     onSuccess: () => {
       setActionError('');
       void queryClient.invalidateQueries({ queryKey: ['admin-orders'] });
+      void queryClient.invalidateQueries({ queryKey: ['experts-workload'] });
     },
     onError: (err) => setActionError(normalizeError(err)),
   });
@@ -204,27 +220,50 @@ export default function AdminOrdersPage() {
               </div>
 
               {!isTerminal && (
-                <div className="mb-5 flex flex-col sm:flex-row sm:items-center gap-3">
-                  <label className="text-[10px] uppercase tracking-widest font-bold text-[#2C302E]/50">
-                    Assign expert
-                  </label>
-                  <select
-                    className={`${adminInputClass} max-w-xs`}
-                    value={order.assigned_expert ?? ''}
-                    onChange={(e) => {
-                      const expertId = Number(e.target.value);
-                      if (!expertId) return;
-                      assignMutation.mutate({ orderId: order.id, expertId });
-                    }}
-                  >
-                    <option value="">Select expert…</option>
-                    {experts.map((ex) => (
-                      <option key={ex.id} value={ex.id}>
-                        {ex.full_name}
-                        {order.assigned_expert === ex.id ? ' (current)' : ''}
-                      </option>
-                    ))}
-                  </select>
+                <div className="mb-5 flex flex-col gap-2">
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                    <label className="text-[10px] uppercase tracking-widest font-bold text-[#2C302E]/50">
+                      Assign expert
+                    </label>
+                    <select
+                      className={`${adminInputClass} max-w-md`}
+                      value={order.assigned_expert ?? ''}
+                      onChange={(e) => {
+                        const expertId = Number(e.target.value);
+                        if (!expertId) return;
+                        assignMutation.mutate({ orderId: order.id, expertId });
+                      }}
+                    >
+                      <option value="">Select expert…</option>
+                      {experts.map((ex) => {
+                        const load = workloadById.get(ex.id);
+                        const clearLabel = load?.projected_clear_date
+                          ? ` · clear ~${formatDateOnly(load.projected_clear_date)}`
+                          : '';
+                        return (
+                          <option key={ex.id} value={ex.id}>
+                            {ex.full_name}
+                            {load ? ` · ${load.open_jobs} in queue${clearLabel}` : ''}
+                            {order.assigned_expert === ex.id ? ' (current)' : ''}
+                          </option>
+                        );
+                      })}
+                    </select>
+                  </div>
+                  {(order.queue_position || order.estimated_ready_at) && (
+                    <p className="text-xs font-medium text-[#52796F]">
+                      {order.queue_position ? `Queue #${order.queue_position}` : 'Queued'}
+                      {order.estimated_ready_at
+                        ? ` · ETA ${formatDateOnly(order.estimated_ready_at)}`
+                        : ''}
+                      {typeof order.estimated_days_remaining === 'number'
+                        ? ` · ~${order.estimated_days_remaining}d left`
+                        : ''}
+                      {order.effective_production_days
+                        ? ` · ${order.effective_production_days}d job`
+                        : ''}
+                    </p>
+                  )}
                 </div>
               )}
 
@@ -357,6 +396,16 @@ export default function AdminOrdersPage() {
                   {reviewProof.proof.kind}
                 </span>
               </div>
+              {reviewProof.proof.customer_note ? (
+                <div className="rounded-2xl bg-[#EFEBE4]/60 border border-[#EFEBE4] px-4 py-3">
+                  <p className="text-[10px] uppercase tracking-widest font-bold text-[#2C302E]/50">
+                    Customer payment note
+                  </p>
+                  <p className="text-sm font-medium text-[#2C302E] mt-1 whitespace-pre-wrap">
+                    {reviewProof.proof.customer_note}
+                  </p>
+                </div>
+              ) : null}
             </div>
 
             <div className="space-y-2">
