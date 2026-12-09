@@ -5,9 +5,10 @@ import Image from 'next/image';
 import { UploadCloud, CheckCircle, Info } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useCart } from '@/context/CartContext';
+import { useQueryClient } from '@tanstack/react-query';
+import { useCart, LocalCartItem } from '@/context/CartContext';
 import { useAuth } from '@/context/AuthContext';
-import { api, normalizeError } from '@/lib/api';
+import { ApiError, api, normalizeError } from '@/lib/api';
 import { ApiOrder, ApiPaymentProof } from '@/types/orders';
 import {
   availabilityLabel,
@@ -20,14 +21,50 @@ import { formatEtb } from '@/lib/money';
 import { getPaymentMethod, PaymentMethodId } from '@/lib/payment-methods';
 import { PaymentMethodPicker } from '@/components/checkout/PaymentMethodPicker';
 
+const CHECKOUT_PENDING_KEY = 'kaku_checkout_pending_v1';
+
+type PendingCheckout = {
+  orderId: number;
+  snapshot: LocalCartItem[];
+};
+
+function readPendingCheckout(): PendingCheckout | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.sessionStorage.getItem(CHECKOUT_PENDING_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as PendingCheckout;
+    if (!parsed?.orderId || !Array.isArray(parsed.snapshot)) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function writePendingCheckout(payload: PendingCheckout | null) {
+  if (typeof window === 'undefined') return;
+  try {
+    if (!payload) {
+      window.sessionStorage.removeItem(CHECKOUT_PENDING_KEY);
+      return;
+    }
+    window.sessionStorage.setItem(CHECKOUT_PENDING_KEY, JSON.stringify(payload));
+  } catch {
+    // ignore quota / private mode
+  }
+}
+
 export default function CheckoutPage() {
   const router = useRouter();
-  const { items: cartItems, totalPrice, depositRequired, clearCart, isCartLoading } = useCart();
-  const { user, isAuthenticated } = useAuth();
+  const queryClient = useQueryClient();
+  const { items: cartItems, totalPrice, depositRequired, isCartLoading, hasUnsyncedGuestLines } =
+    useCart();
+  const { user, isAuthenticated, isLoading: authLoading } = useAuth();
 
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [createdOrder, setCreatedOrder] = useState<ApiOrder | null>(null);
-  const [orderSnapshot, setOrderSnapshot] = useState<typeof cartItems>([]);
+  const [orderSnapshot, setOrderSnapshot] = useState<LocalCartItem[]>([]);
+  const [restoring, setRestoring] = useState(true);
 
   // Form State
   const [fullName, setFullName] = useState(user?.fullName || '');
@@ -52,6 +89,48 @@ export default function CheckoutPage() {
     setFullName((prev) => prev || user.fullName || '');
     setEmail((prev) => prev || user.email || '');
   }, [user]);
+
+  // Resume deposit step after refresh (order create already cleared the cart).
+  useEffect(() => {
+    if (authLoading) return;
+    if (!isAuthenticated) {
+      setRestoring(false);
+      return;
+    }
+    const pending = readPendingCheckout();
+    if (!pending) {
+      setRestoring(false);
+      return;
+    }
+    let cancelled = false;
+    setRestoring(true);
+    void (async () => {
+      try {
+        const order = await api.get<ApiOrder>(`/orders/${pending.orderId}/`);
+        if (cancelled) return;
+        if (
+          order.status === 'pending_payment' ||
+          order.status === 'payment_submitted'
+        ) {
+          setCreatedOrder(order);
+          setOrderSnapshot(pending.snapshot);
+          setStep(2);
+        } else {
+          writePendingCheckout(null);
+        }
+      } catch (err) {
+        // Drop resume only on terminal missing order; keep key on transient network errors.
+        if (err instanceof ApiError && (err.status === 404 || err.status === 403)) {
+          writePendingCheckout(null);
+        }
+      } finally {
+        if (!cancelled) setRestoring(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [authLoading, isAuthenticated]);
 
   const summaryItems = step === 1 ? cartItems : orderSnapshot.length ? orderSnapshot : cartItems;
   const snapshotTotal = summaryItems.reduce(
@@ -128,6 +207,18 @@ export default function CheckoutPage() {
       return;
     }
 
+    if (isCartLoading) {
+      setError('Your bag is still syncing. Please wait a moment and try again.');
+      return;
+    }
+
+    if (hasUnsyncedGuestLines) {
+      setError(
+        'Some bag items are not synced to your account yet. Remove them or re-add from the shop before checkout.'
+      );
+      return;
+    }
+
     if (cartItems.length === 0) {
       setError('Your cart is empty.');
       return;
@@ -135,13 +226,16 @@ export default function CheckoutPage() {
 
     setLoading(true);
     try {
+      const snapshot = [...cartItems];
       const order = await api.post<ApiOrder>('/orders/', {
         shipping_address: `${fullName} — ${address}`,
         notes: notes ? `${notes} (Contact: ${email})` : `Contact: ${email}`,
         discount_code: discountCode.trim() || undefined,
       });
       setCreatedOrder(order);
-      setOrderSnapshot(cartItems);
+      setOrderSnapshot(snapshot);
+      writePendingCheckout({ orderId: order.id, snapshot });
+      void queryClient.invalidateQueries({ queryKey: ['cart'] });
       setStep(2);
     } catch (err) {
       setError(normalizeError(err));
@@ -163,6 +257,14 @@ export default function CheckoutPage() {
     }
     if (!file) {
       setError('Please upload a screenshot of your Telebirr or CBE payment confirmation.');
+      return;
+    }
+    if (!file.type.startsWith('image/')) {
+      setError('Payment proof must be an image (JPG, PNG, or WebP).');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setError('Payment proof must be 5MB or smaller.');
       return;
     }
 
@@ -193,7 +295,10 @@ export default function CheckoutPage() {
 
       await api.upload<ApiPaymentProof>(`/orders/${createdOrder.id}/payment-proofs/`, formData);
 
-      await clearCart();
+      // Order create already emptied the bag for this checkout — do not clearCart here
+      // or items added while waiting on deposit proof get wiped.
+      writePendingCheckout(null);
+      void queryClient.invalidateQueries({ queryKey: ['cart'] });
       setStep(3);
     } catch (err) {
       setError(normalizeError(err));
@@ -202,16 +307,22 @@ export default function CheckoutPage() {
     }
   };
 
-  if (isCartLoading && step === 1 && !createdOrder) {
+  if ((authLoading || isCartLoading || restoring) && step === 1 && !createdOrder) {
     return (
       <main className="min-h-[70vh] flex flex-col items-center justify-center text-center space-y-4 px-4 select-none">
-        <h1 className="font-serif text-3xl sm:text-4xl text-[#2C302E]">Loading cart…</h1>
-        <p className="text-sm text-[#2C302E]/60 max-w-sm">Pulling your bag from the studio.</p>
+        <h1 className="font-serif text-3xl sm:text-4xl text-[#2C302E]">
+          {authLoading || restoring ? 'Restoring checkout…' : 'Loading cart…'}
+        </h1>
+        <p className="text-sm text-[#2C302E]/60 max-w-sm">
+          {authLoading || restoring
+            ? 'Looking for an open deposit step from this session.'
+            : 'Pulling your bag from the studio.'}
+        </p>
       </main>
     );
   }
 
-  if (cartItems.length === 0 && step === 1 && !createdOrder) {
+  if (!authLoading && !restoring && cartItems.length === 0 && step === 1 && !createdOrder) {
     return (
       <main className="min-h-[70vh] flex flex-col items-center justify-center text-center space-y-4 px-4 select-none">
         <h1 className="font-serif text-3xl sm:text-4xl text-[#2C302E]">Your Cart is Empty</h1>
@@ -488,7 +599,7 @@ export default function CheckoutPage() {
                 Order Number
               </p>
               <p className="font-mono text-xl text-[#B85D43] font-bold">
-                #ORD-KAKU-{createdOrder?.id || '9284'}
+                #ORD-KAKU-{createdOrder?.id ?? '—'}
               </p>
             </div>
 
