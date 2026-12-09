@@ -382,6 +382,17 @@ export default function AdminCustomOrdersPage() {
 
             <p className="font-mono text-sm font-bold">{formatEtb(reviewProof.proof.amount)}</p>
 
+            {reviewProof.proof.customer_note ? (
+              <div className="rounded-2xl bg-[#EFEBE4]/60 border border-[#EFEBE4] px-4 py-3">
+                <p className="text-[10px] uppercase tracking-widest font-bold text-[#2C302E]/50">
+                  Customer payment note
+                </p>
+                <p className="text-sm font-medium text-[#2C302E] mt-1 whitespace-pre-wrap">
+                  {reviewProof.proof.customer_note}
+                </p>
+              </div>
+            ) : null}
+
             <input
               type="text"
               value={adminNote}
