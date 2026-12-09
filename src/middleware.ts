@@ -29,8 +29,8 @@ export function middleware(request: NextRequest) {
   const access = request.cookies.get(AUTH_COOKIE_ACCESS)?.value;
   const refresh = request.cookies.get(AUTH_COOKIE_REFRESH)?.value;
   const role = request.cookies.get(AUTH_COOKIE_ROLE)?.value;
-  // Allow refresh+role through so client AuthContext can re-sync access cookie.
-  const isAuthed = Boolean((access || refresh) && role);
+  // Refresh cookie alone is enough to enter; AuthContext/BFF refresh access.
+  const isAuthed = Boolean(access || refresh);
 
   const needsAuth =
     pathname.startsWith('/account') ||
@@ -42,11 +42,13 @@ export function middleware(request: NextRequest) {
     return redirectToSignIn(request);
   }
 
-  if (pathname.startsWith('/admin') && !isAdminRole(role)) {
+  // Role cookie may be briefly missing while access is refreshing; only
+  // hard-block when we know the role and it is insufficient.
+  if (pathname.startsWith('/admin') && role && !isAdminRole(role)) {
     return isAuthed ? redirectToAccount(request) : redirectToSignIn(request);
   }
 
-  if (pathname.startsWith('/expert') && !isExpertRole(role)) {
+  if (pathname.startsWith('/expert') && role && !isExpertRole(role)) {
     return isAuthed ? redirectToAccount(request) : redirectToSignIn(request);
   }
 

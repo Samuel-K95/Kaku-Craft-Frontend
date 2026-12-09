@@ -1,6 +1,6 @@
 'use client';
 
-import React, { Suspense, useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ArrowLeft, LogIn } from 'lucide-react';
@@ -23,13 +23,39 @@ function safeNextPath(raw: string | null): string | null {
 }
 
 function SignInForm() {
-  const { login } = useAuth();
+  const { login, isAuthenticated, isLoading: authLoading, user } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+
+  // Cookie expired but JWT still valid → refreshProfile already restored the session.
+  useEffect(() => {
+    if (authLoading || !isAuthenticated || !user) return;
+    const next = safeNextPath(searchParams.get('next'));
+    const roleDefault = isAdminUser(user)
+      ? '/admin'
+      : isExpertUser(user)
+        ? '/expert'
+        : '/account';
+    if (next) {
+      const needsAdmin = next.startsWith('/admin');
+      const needsExpert = next.startsWith('/expert');
+      if (needsAdmin && !isAdminUser(user)) {
+        router.replace(roleDefault);
+        return;
+      }
+      if (needsExpert && !(isExpertUser(user) || isAdminUser(user))) {
+        router.replace(roleDefault);
+        return;
+      }
+      router.replace(next);
+      return;
+    }
+    router.replace(roleDefault);
+  }, [authLoading, isAuthenticated, user, router, searchParams]);
 
   const handleSelectAccount = (selectedEmail: string, selectedPassword: string) => {
     setEmail(selectedEmail);

@@ -1,8 +1,8 @@
-import { AuthTokens, BackendUserPayload, RefreshResponse, User } from '@/types/auth';
-import { API_BASE_URL } from '@/lib/config';
+import { BackendUserPayload, User } from '@/types/auth';
+import { clearServerSession, wipeLegacyTokenStorage } from '@/lib/auth-session';
 
-const TOKEN_STORAGE_KEY = 'kaku_access_token';
-const REFRESH_STORAGE_KEY = 'kaku_refresh_token';
+/** Same-origin BFF — browser never holds JWTs. */
+const BFF_BASE = '/api/backend';
 
 export class ApiError extends Error {
   status: number;
@@ -16,27 +16,23 @@ export class ApiError extends Error {
   }
 }
 
-export function getStoredTokens(): AuthTokens | null {
-  if (typeof window === 'undefined') return null;
-  const access = localStorage.getItem(TOKEN_STORAGE_KEY);
-  const refresh = localStorage.getItem(REFRESH_STORAGE_KEY);
-  if (!access || !refresh) return null;
-  return { access, refresh };
+/** @deprecated Tokens are httpOnly cookies only — always returns null. */
+export function getStoredTokens(): null {
+  return null;
 }
 
-export function setStoredTokens(tokens: AuthTokens): void {
-  if (typeof window === 'undefined') return;
-  localStorage.setItem(TOKEN_STORAGE_KEY, tokens.access);
-  localStorage.setItem(REFRESH_STORAGE_KEY, tokens.refresh);
+/** @deprecated No-op; use /api/auth/login which sets cookies server-side. */
+export function setStoredTokens(_tokens: { access: string; refresh: string }): void {
+  wipeLegacyTokenStorage();
 }
 
+/** Clear httpOnly session and legacy storage; notify listeners. */
 export function clearStoredTokens(): void {
-  if (typeof window === 'undefined') return;
-  localStorage.removeItem(TOKEN_STORAGE_KEY);
-  localStorage.removeItem(REFRESH_STORAGE_KEY);
-  // Fire-and-forget clear of httpOnly session cookies used by middleware.
-  void fetch('/api/auth/session', { method: 'DELETE' }).catch(() => undefined);
-  window.dispatchEvent(new Event('auth:logout'));
+  wipeLegacyTokenStorage();
+  void clearServerSession();
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event('auth:logout'));
+  }
 }
 
 export function mapBackendUser(payload: BackendUserPayload): User {
@@ -80,47 +76,28 @@ export function normalizeError(error: unknown): string {
   return 'A network error occurred. Please check your connection.';
 }
 
-let refreshPromise: Promise<string | null> | null = null;
+let refreshPromise: Promise<boolean> | null = null;
 
-async function refreshAccessToken(): Promise<string | null> {
+async function refreshSession(): Promise<boolean> {
   if (refreshPromise) return refreshPromise;
-
   refreshPromise = (async () => {
-    const tokens = getStoredTokens();
-    if (!tokens?.refresh) {
-      clearStoredTokens();
-      return null;
-    }
-
     try {
-      const response = await fetch(`${API_BASE_URL}/users/auth/refresh/`, {
+      const response = await fetch('/api/auth/refresh', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ refresh: tokens.refresh }),
+        credentials: 'include',
       });
-
       if (!response.ok) {
         clearStoredTokens();
-        return null;
+        return false;
       }
-
-      const data = (await response.json()) as RefreshResponse;
-      setStoredTokens({ access: data.access, refresh: tokens.refresh });
-      // Keep middleware cookies in sync with refreshed access token.
-      void fetch('/api/auth/session', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ access: data.access, refresh: tokens.refresh }),
-      }).catch(() => undefined);
-      return data.access;
+      return true;
     } catch {
       clearStoredTokens();
-      return null;
+      return false;
     } finally {
       refreshPromise = null;
     }
   })();
-
   return refreshPromise;
 }
 
@@ -128,30 +105,36 @@ interface RequestConfig extends RequestInit {
   requiresAuth?: boolean;
 }
 
+function toBffUrl(endpoint: string): string {
+  if (endpoint.startsWith('http')) return endpoint;
+  const path = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
+  return `${BFF_BASE}${path}`;
+}
+
 async function request<T>(endpoint: string, config: RequestConfig = {}): Promise<T> {
   const { requiresAuth = true, headers: customHeaders, ...rest } = config;
-  const url = endpoint.startsWith('http') ? endpoint : `${API_BASE_URL}${endpoint}`;
+  const url = toBffUrl(endpoint);
 
   const headers = new Headers(customHeaders);
   const isFormData = rest.body instanceof FormData;
-  if (!isFormData && !headers.has('Content-Type')) {
+  if (!isFormData && !headers.has('Content-Type') && rest.body !== undefined) {
     headers.set('Content-Type', 'application/json');
   }
 
-  if (requiresAuth) {
-    const tokens = getStoredTokens();
-    if (tokens?.access) {
-      headers.set('Authorization', `Bearer ${tokens.access}`);
-    }
-  }
-
-  let response = await fetch(url, { ...rest, headers });
+  let response = await fetch(url, {
+    ...rest,
+    headers,
+    credentials: 'include',
+  });
 
   if (response.status === 401 && requiresAuth) {
-    const newAccess = await refreshAccessToken();
-    if (newAccess) {
-      headers.set('Authorization', `Bearer ${newAccess}`);
-      response = await fetch(url, { ...rest, headers });
+    const ok = await refreshSession();
+    if (ok) {
+      response = await fetch(url, {
+        ...rest,
+        headers,
+        credentials: 'include',
+      });
     }
   }
 
@@ -181,7 +164,7 @@ export const api = {
     const isFormData = body instanceof FormData;
     return request<T>(endpoint, {
       method: 'POST',
-      body: isFormData ? body : JSON.stringify(body),
+      body: isFormData ? body : body !== undefined ? JSON.stringify(body) : undefined,
       ...options,
     });
   },
@@ -190,7 +173,7 @@ export const api = {
     const isFormData = body instanceof FormData;
     return request<T>(endpoint, {
       method: 'PATCH',
-      body: isFormData ? body : JSON.stringify(body),
+      body: isFormData ? body : body !== undefined ? JSON.stringify(body) : undefined,
       ...options,
     });
   },
@@ -207,4 +190,3 @@ export const api = {
     });
   },
 };
-

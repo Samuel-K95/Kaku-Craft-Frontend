@@ -1,33 +1,21 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { User, BackendUserPayload } from '@/types/auth';
 import {
-  AuthTokens,
-  User,
-  BackendUserPayload,
-  LoginResponse,
-  RegisterResponse,
-} from '@/types/auth';
-import {
+  ApiError,
   api,
   clearStoredTokens,
-  getStoredTokens,
   mapBackendUser,
   normalizeError,
-  setStoredTokens,
 } from '@/lib/api';
-import { clearServerSession, establishServerSession } from '@/lib/auth-session';
+import {
+  clearServerSession,
+  probeServerSession,
+  wipeLegacyTokenStorage,
+} from '@/lib/auth-session';
 
 export type AuthUser = User;
-
-const IMPERSONATOR_KEY = 'kaku_impersonator_tokens';
-
-interface ImpersonateResponse {
-  access: string;
-  refresh: string;
-  impersonating: BackendUserPayload;
-  impersonator_id?: number;
-}
 
 interface AuthContextValue {
   user: AuthUser | null;
@@ -53,43 +41,45 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-function readImpersonatorTokens(): AuthTokens | null {
-  if (typeof window === 'undefined') return null;
-  try {
-    const raw = sessionStorage.getItem(IMPERSONATOR_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as AuthTokens;
-    if (!parsed?.access || !parsed?.refresh) return null;
-    return parsed;
-  } catch {
-    return null;
-  }
-}
-
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isImpersonating, setIsImpersonating] = useState(false);
 
   const refreshProfile = useCallback(async () => {
-    const tokens = getStoredTokens();
-    if (!tokens?.access) {
-      setUser(null);
-      setIsImpersonating(false);
-      setIsLoading(false);
-      return;
-    }
+    wipeLegacyTokenStorage();
     try {
+      const session = await probeServerSession();
+      if (!session.authenticated) {
+        setUser(null);
+        setIsImpersonating(false);
+        return;
+      }
+
+      // Access may be expired while refresh cookie is valid — mint a fresh one.
+      if (!session.hasAccess) {
+        const refreshed = await fetch('/api/auth/refresh', {
+          method: 'POST',
+          credentials: 'include',
+        });
+        if (!refreshed.ok) {
+          setUser(null);
+          setIsImpersonating(false);
+          clearStoredTokens();
+          return;
+        }
+      }
+
       const data = await api.get<BackendUserPayload>('/users/profile/');
       setUser(mapBackendUser(data));
-      setIsImpersonating(Boolean(readImpersonatorTokens()));
-      const fresh = getStoredTokens() || tokens;
-      await establishServerSession(fresh);
-    } catch {
-      setUser(null);
-      setIsImpersonating(false);
-      clearStoredTokens();
-      await clearServerSession();
+      setIsImpersonating(Boolean(session.impersonating));
+    } catch (err) {
+      const status = err instanceof ApiError ? err.status : 0;
+      if (status === 401 || status === 403) {
+        setUser(null);
+        setIsImpersonating(false);
+        clearStoredTokens();
+      }
     } finally {
       setIsLoading(false);
     }
@@ -101,9 +91,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const handleLogout = () => {
       setUser(null);
       setIsImpersonating(false);
-      if (typeof window !== 'undefined') {
-        sessionStorage.removeItem(IMPERSONATOR_KEY);
-      }
     };
 
     window.addEventListener('auth:logout', handleLogout);
@@ -118,25 +105,26 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
 
     try {
-      const data = await api.post<LoginResponse>(
-        '/users/auth/signin/',
-        { email: email.trim(), password },
-        { requiresAuth: false }
-      );
-
-      if (typeof window !== 'undefined') {
-        sessionStorage.removeItem(IMPERSONATOR_KEY);
-      }
-      setStoredTokens({ access: data.access, refresh: data.refresh });
-      const session = await establishServerSession({
-        access: data.access,
-        refresh: data.refresh,
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: email.trim(), password }),
       });
-      if (!session.ok) {
-        clearStoredTokens();
-        return { ok: false as const, error: session.error };
+      const data = (await res.json().catch(() => ({}))) as {
+        user?: BackendUserPayload;
+        detail?: string;
+      };
+      if (!res.ok || !data.user) {
+        return {
+          ok: false as const,
+          error:
+            typeof data.detail === 'string'
+              ? data.detail
+              : normalizeError(new ApiError('Login failed', res.status, data)),
+        };
       }
-
+      wipeLegacyTokenStorage();
       const loggedInUser = mapBackendUser(data.user);
       setUser(loggedInUser);
       setIsImpersonating(false);
@@ -160,58 +148,73 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
 
       try {
-        await api.post<RegisterResponse>(
-          '/users/auth/signup/',
-          {
+        const res = await fetch('/api/auth/register', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
             email,
             full_name: fullName,
             password,
-          },
-          { requiresAuth: false }
-        );
-
-        return await login(email, password);
+          }),
+        });
+        const payload = (await res.json().catch(() => ({}))) as {
+          user?: BackendUserPayload;
+          detail?: string;
+        };
+        if (!res.ok || !payload.user) {
+          return {
+            ok: false as const,
+            error:
+              typeof payload.detail === 'string'
+                ? payload.detail
+                : normalizeError(new ApiError('Register failed', res.status, payload)),
+          };
+        }
+        wipeLegacyTokenStorage();
+        const loggedInUser = mapBackendUser(payload.user);
+        setUser(loggedInUser);
+        setIsImpersonating(false);
+        return { ok: true as const, user: loggedInUser };
       } catch (err) {
         return { ok: false as const, error: normalizeError(err) };
       }
     },
-    [login]
+    []
   );
 
   const logout = useCallback(() => {
-    if (typeof window !== 'undefined') {
-      sessionStorage.removeItem(IMPERSONATOR_KEY);
-    }
     void clearServerSession();
-    clearStoredTokens();
+    wipeLegacyTokenStorage();
     setUser(null);
     setIsImpersonating(false);
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('auth:logout'));
+    }
   }, []);
 
   const impersonate = useCallback(async (targetEmail: string) => {
-    const current = getStoredTokens();
-    if (!current) {
-      return { ok: false as const, error: 'You must be signed in to impersonate.' };
-    }
     try {
-      const data = await api.post<ImpersonateResponse>('/users/auth/impersonate/', {
-        target_email: targetEmail.trim(),
+      const res = await fetch('/api/auth/impersonate', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ target_email: targetEmail.trim() }),
       });
-      if (typeof window !== 'undefined') {
-        sessionStorage.setItem(IMPERSONATOR_KEY, JSON.stringify(current));
+      const data = (await res.json().catch(() => ({}))) as {
+        user?: BackendUserPayload;
+        detail?: string;
+      };
+      if (!res.ok || !data.user) {
+        return {
+          ok: false as const,
+          error:
+            typeof data.detail === 'string'
+              ? data.detail
+              : normalizeError(new ApiError('Impersonate failed', res.status, data)),
+        };
       }
-      setStoredTokens({ access: data.access, refresh: data.refresh });
-      const session = await establishServerSession({
-        access: data.access,
-        refresh: data.refresh,
-      });
-      if (!session.ok) {
-        setStoredTokens(current);
-        await establishServerSession(current);
-        sessionStorage.removeItem(IMPERSONATOR_KEY);
-        return { ok: false as const, error: session.error };
-      }
-      const targetUser = mapBackendUser(data.impersonating);
+      const targetUser = mapBackendUser(data.user);
       setUser(targetUser);
       setIsImpersonating(true);
       return { ok: true as const, user: targetUser };
@@ -221,21 +224,27 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const stopImpersonating = useCallback(async () => {
-    const original = readImpersonatorTokens();
-    if (!original) {
-      return { ok: false as const, error: 'No impersonation session to restore.' };
-    }
     try {
-      setStoredTokens(original);
-      const session = await establishServerSession(original);
-      if (!session.ok) {
-        return { ok: false as const, error: session.error };
+      const res = await fetch('/api/auth/stop-impersonate', {
+        method: 'POST',
+        credentials: 'include',
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        user?: BackendUserPayload;
+        detail?: string;
+      };
+      if (!res.ok || !data.user) {
+        return {
+          ok: false as const,
+          error:
+            typeof data.detail === 'string'
+              ? data.detail
+              : normalizeError(new ApiError('Stop impersonate failed', res.status, data)),
+        };
       }
-      const data = await api.get<BackendUserPayload>('/users/profile/');
-      const restored = mapBackendUser(data);
+      const restored = mapBackendUser(data.user);
       setUser(restored);
       setIsImpersonating(false);
-      sessionStorage.removeItem(IMPERSONATOR_KEY);
       return { ok: true as const, user: restored };
     } catch (err) {
       return { ok: false as const, error: normalizeError(err) };

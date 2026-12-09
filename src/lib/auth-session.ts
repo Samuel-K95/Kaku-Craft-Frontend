@@ -16,31 +16,46 @@ export function isExpertRole(role?: string | null): boolean {
   return EXPERT_ROLES.has(role.toLowerCase()) || isAdminRole(role);
 }
 
-export async function establishServerSession(tokens: {
-  access: string;
-  refresh: string;
-}): Promise<{ ok: true; role: string } | { ok: false; error: string }> {
+/** Wipe legacy JWT keys left over from pre-BFF clients. */
+export function wipeLegacyTokenStorage(): void {
+  if (typeof window === 'undefined') return;
   try {
-    const res = await fetch('/api/auth/session', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(tokens),
-    });
-    if (!res.ok) {
-      const data = (await res.json().catch(() => ({}))) as { detail?: string };
-      return { ok: false, error: data.detail || 'Could not establish secure session.' };
-    }
-    const data = (await res.json()) as { role: string };
-    return { ok: true, role: data.role };
+    window.localStorage.removeItem('kaku_access_token');
+    window.localStorage.removeItem('kaku_refresh_token');
+    window.sessionStorage.removeItem('kaku_impersonator_tokens');
   } catch {
-    return { ok: false, error: 'Could not establish secure session.' };
+    // ignore
   }
 }
 
 export async function clearServerSession(): Promise<void> {
   try {
-    await fetch('/api/auth/session', { method: 'DELETE' });
+    await fetch('/api/auth/session', { method: 'DELETE', credentials: 'include' });
   } catch {
     // best-effort
+  }
+}
+
+export async function probeServerSession(): Promise<{
+  authenticated: boolean;
+  role?: string;
+  hasAccess?: boolean;
+  impersonating?: boolean;
+}> {
+  try {
+    const res = await fetch('/api/auth/session', {
+      method: 'GET',
+      credentials: 'include',
+      cache: 'no-store',
+    });
+    if (!res.ok) return { authenticated: false };
+    return (await res.json()) as {
+      authenticated: boolean;
+      role?: string;
+      hasAccess?: boolean;
+      impersonating?: boolean;
+    };
+  } catch {
+    return { authenticated: false };
   }
 }
