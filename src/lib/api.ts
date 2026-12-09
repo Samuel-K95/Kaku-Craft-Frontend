@@ -16,16 +16,6 @@ export class ApiError extends Error {
   }
 }
 
-/** @deprecated Tokens are httpOnly cookies only — always returns null. */
-export function getStoredTokens(): null {
-  return null;
-}
-
-/** @deprecated No-op; use /api/auth/login which sets cookies server-side. */
-export function setStoredTokens(_tokens: { access: string; refresh: string }): void {
-  wipeLegacyTokenStorage();
-}
-
 /** Clear httpOnly session and legacy storage; notify listeners. */
 export function clearStoredTokens(): void {
   wipeLegacyTokenStorage();

@@ -45,7 +45,7 @@ function ExpertShell({ children }: { children: React.ReactNode }) {
             <div>
               <p className="font-serif text-lg font-bold">{user?.fullName || 'Expert'}</p>
               <p className="text-[10px] uppercase tracking-widest font-bold text-[#52796F]">
-                Expert
+                {user?.role ? String(user.role).replace(/_/g, ' ') : 'Expert'}
               </p>
             </div>
             <div className="ml-2 flex flex-col gap-1">

@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { ArrowLeft, LogIn } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { useAuth } from '@/context/AuthContext';
-import { isAdminUser, isExpertUser } from '@/data/mockStore';
+import { canAccessExpertDesk, isAdminUser, isExpertUser } from '@/lib/roles';
 
 const SeededAccountsCard =
   process.env.NODE_ENV === 'development'
@@ -31,7 +31,7 @@ function SignInForm() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  // Cookie expired but JWT still valid → refreshProfile already restored the session.
+  // Already signed in (cookie session) → send to next or role home.
   useEffect(() => {
     if (authLoading || !isAuthenticated || !user) return;
     const next = safeNextPath(searchParams.get('next'));
@@ -47,7 +47,7 @@ function SignInForm() {
         router.replace(roleDefault);
         return;
       }
-      if (needsExpert && !(isExpertUser(user) || isAdminUser(user))) {
+      if (needsExpert && !canAccessExpertDesk(user)) {
         router.replace(roleDefault);
         return;
       }
@@ -87,7 +87,7 @@ function SignInForm() {
         router.push(roleDefault);
         return;
       }
-      if (needsExpert && !(isExpertUser(result.user) || isAdminUser(result.user))) {
+      if (needsExpert && !canAccessExpertDesk(result.user)) {
         router.push(roleDefault);
         return;
       }

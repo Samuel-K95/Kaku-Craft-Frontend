@@ -3,6 +3,7 @@ import { ApiCategory, ApiProduct } from '@/types/products';
 import { Product, ProductCategory } from '@/types';
 import { PRODUCTS } from '@/data/products';
 import { API_BASE_URL } from '@/lib/config';
+import { api } from '@/lib/api';
 
 export function mapApiProductToUiProduct(p: ApiProduct): Product {
   const primaryImage = p.images?.find((img) => img.is_primary)?.image || p.images?.[0]?.image || 'https://images.unsplash.com/photo-1620799140408-edc6dcb6d633?auto=format&fit=crop&w=1200&q=80';
@@ -97,45 +98,49 @@ export async function getLiveProductByIdOrSlug(idOrSlug: string): Promise<Produc
   }
 }
 
+/** Browser-safe catalog fetch via same-origin BFF (avoids CORS / dual API bases). */
+export async function fetchProductsClient(params?: {
+  category?: string;
+  search?: string;
+}): Promise<Product[]> {
+  const query = new URLSearchParams();
+  if (params?.category && params.category !== 'all') {
+    query.set('category', params.category);
+  }
+  if (params?.search) {
+    query.set('search', params.search);
+  }
+  const qs = query.toString();
+  const data = await api.get<ApiProduct[]>(`/products/items/${qs ? `?${qs}` : ''}`, {
+    requiresAuth: false,
+  });
+  if (!Array.isArray(data)) {
+    throw new Error('Unexpected products response');
+  }
+  if (data.length === 0) {
+    return process.env.NODE_ENV === 'development' ? PRODUCTS : [];
+  }
+  return data.map(mapApiProductToUiProduct);
+}
+
 // TanStack Query Client Hooks for Background Revalidation
 export function useCategoriesQuery(initialData?: ApiCategory[]) {
   return useQuery({
     queryKey: ['categories'],
-    queryFn: async () => {
-      const res = await fetch(`${API_BASE_URL}/products/categories/`);
-      if (!res.ok) throw new Error('Failed to fetch categories');
-      return (await res.json()) as ApiCategory[];
-    },
+    queryFn: () =>
+      api.get<ApiCategory[]>('/products/categories/', { requiresAuth: false }),
     initialData,
     staleTime: 60 * 1000,
   });
 }
 
-export function useProductsQuery(filters?: { category?: string; search?: string }, initialData?: Product[]) {
+export function useProductsQuery(
+  filters?: { category?: string; search?: string },
+  initialData?: Product[]
+) {
   return useQuery({
     queryKey: ['products', filters?.category || 'all', filters?.search || ''],
-    queryFn: async () => {
-      const query = new URLSearchParams();
-      if (filters?.category && filters?.category !== 'all') {
-        query.set('category', filters.category);
-      }
-      if (filters?.search) {
-        query.set('search', filters.search);
-      }
-      const qs = query.toString();
-      const res = await fetch(`${API_BASE_URL}/products/items/${qs ? `?${qs}` : ''}`, {
-        headers: { Accept: 'application/json' },
-      });
-      if (!res.ok) throw new Error('Failed to fetch products');
-      const data = (await res.json()) as ApiProduct[];
-      if (!Array.isArray(data)) {
-        throw new Error('Unexpected products response');
-      }
-      if (data.length === 0) {
-        return process.env.NODE_ENV === 'development' ? PRODUCTS : [];
-      }
-      return data.map(mapApiProductToUiProduct);
-    },
+    queryFn: () => fetchProductsClient(filters),
     initialData,
     // Treat SSR/bootstrap data as fresh so a mount refetch cannot wipe the grid.
     initialDataUpdatedAt: initialData?.length ? Date.now() : undefined,

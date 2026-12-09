@@ -9,11 +9,7 @@ import {
   mapBackendUser,
   normalizeError,
 } from '@/lib/api';
-import {
-  clearServerSession,
-  probeServerSession,
-  wipeLegacyTokenStorage,
-} from '@/lib/auth-session';
+import { probeServerSession, wipeLegacyTokenStorage } from '@/lib/auth-session';
 
 export type AuthUser = User;
 
@@ -184,13 +180,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   );
 
   const logout = useCallback(() => {
-    void clearServerSession();
-    wipeLegacyTokenStorage();
+    // Single path: wipe legacy storage, clear httpOnly cookies, notify listeners.
+    clearStoredTokens();
     setUser(null);
     setIsImpersonating(false);
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(new Event('auth:logout'));
-    }
   }, []);
 
   const impersonate = useCallback(async (targetEmail: string) => {

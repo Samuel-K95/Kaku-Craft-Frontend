@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { Search, X, ArrowRight, Sparkles, Loader2 } from 'lucide-react';
 import { Product } from '@/types';
 import { PRODUCTS } from '@/data/products';
-import { getLiveProducts } from '@/lib/products';
+import { fetchProductsClient } from '@/lib/products';
 import { formatEtb } from '@/lib/money';
 
 interface SearchModalProps {
@@ -88,7 +88,7 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
     setLoading(true);
     const timeout = setTimeout(async () => {
       try {
-        const liveItems = await getLiveProducts({ search: trimmed });
+        const liveItems = await fetchProductsClient({ search: trimmed });
         const lower = trimmed.toLowerCase();
         const matchingHexes = COLOR_NAME_MAP[lower] || [];
 

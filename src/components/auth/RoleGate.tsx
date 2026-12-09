@@ -3,13 +3,13 @@
 import React, { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
-import { isAdminUser, isExpertUser, RoleLike } from '@/lib/roles';
+import { canAccessExpertDesk, isAdminUser, RoleLike } from '@/lib/roles';
 
 type GateMode = 'admin' | 'expert';
 
 function allowed(mode: GateMode, user: RoleLike): boolean {
   if (mode === 'admin') return isAdminUser(user);
-  return isExpertUser(user) || isAdminUser(user);
+  return canAccessExpertDesk(user);
 }
 
 export const RoleGate: React.FC<{ mode: GateMode; children: React.ReactNode }> = ({
