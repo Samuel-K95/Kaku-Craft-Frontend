@@ -130,10 +130,7 @@ export default function AdminOrdersPage() {
     if (order.status === 'in_progress') {
       actions.push({ label: 'Mark Delivered', status: 'delivered' });
     }
-    if (order.status === 'delivered' && !order.is_fully_paid) {
-      // Completion auto-runs when fully paid on deliver; only show when still open.
-      actions.push({ label: 'Complete Order', status: 'completed' });
-    }
+    // Backend rejects complete until fully paid; remaining balance is settled via proof.
     if (order.status === 'delivered' && order.is_fully_paid) {
       actions.push({ label: 'Complete Order', status: 'completed' });
     }

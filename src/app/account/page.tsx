@@ -80,6 +80,7 @@ export default function AccountPage() {
   const [proofTxnRef, setProofTxnRef] = useState('');
   const [proofLoading, setProofLoading] = useState(false);
   const [proofError, setProofError] = useState('');
+  const [quoteError, setQuoteError] = useState('');
 
   // Profile Edit State
   const [editName, setEditName] = useState('');
@@ -157,23 +158,26 @@ export default function AccountPage() {
   const confirmQuoteMutation = useMutation({
     mutationFn: (orderId: number) => api.post(`/orders/custom/${orderId}/confirm/`),
     onSuccess: () => {
+      setQuoteError('');
       void queryClient.invalidateQueries({ queryKey: ['custom-orders'] });
     },
     onError: (err) => {
-      setProofError(normalizeError(err));
+      setQuoteError(normalizeError(err));
     },
   });
 
   const getStatusDisplay = (status: string) => {
     switch (status) {
+      case 'pending_review':
+        return { label: 'Awaiting Quote', icon: Clock, color: 'text-[#B85D43]', bg: 'bg-[#B85D43]/10' };
+      case 'approved':
+        return { label: 'Quote Ready', icon: CheckCircle2, color: 'text-[#52796F]', bg: 'bg-[#52796F]/10' };
       case 'pending_payment':
       case 'awaiting_payment':
-      case 'pending_review':
         return { label: 'Waiting for Deposit', icon: Clock, color: 'text-[#B85D43]', bg: 'bg-[#B85D43]/10' };
       case 'payment_submitted':
         return { label: 'Checking Payment', icon: AlertCircle, color: 'text-[#52796F]', bg: 'bg-[#52796F]/10' };
       case 'payment_verified':
-      case 'approved':
         return { label: 'Payment Confirmed', icon: CheckCircle2, color: 'text-[#52796F]', bg: 'bg-[#52796F]/10' };
       case 'in_progress':
       case 'in_production':
@@ -561,12 +565,15 @@ export default function AccountPage() {
                             </div>
 
                             <div className="flex items-center gap-3">
-                              {order.status === 'pending_payment' && (
+                              {(order.status === 'pending_payment' ||
+                                order.status === 'payment_submitted') && (
                                 <button
                                   onClick={() => handleOpenProofModal(order)}
                                   className="bg-[#B85D43] text-white px-6 py-3 rounded-full text-[10px] font-bold tracking-widest uppercase hover:bg-[#9c4d37] transition-colors"
                                 >
-                                  Upload 50% Deposit Proof
+                                  {order.status === 'payment_submitted'
+                                    ? 'Replace Deposit Proof'
+                                    : 'Upload 50% Deposit Proof'}
                                 </button>
                               )}
 
@@ -787,12 +794,18 @@ export default function AccountPage() {
                               <div className="flex items-center gap-3 flex-wrap">
                                 {order.status === 'approved' && !order.customer_confirmed && (
                                   <button
-                                    onClick={() => confirmQuoteMutation.mutate(order.id)}
+                                    onClick={() => {
+                                      setQuoteError('');
+                                      confirmQuoteMutation.mutate(order.id);
+                                    }}
                                     disabled={confirmQuoteMutation.isPending}
                                     className="bg-[#B85D43] text-white px-6 py-3 rounded-full text-[10px] font-bold tracking-widest uppercase hover:bg-[#9c4d37] transition-colors disabled:opacity-50"
                                   >
                                     Accept & Confirm Quote
                                   </button>
+                                )}
+                                {quoteError && order.status === 'approved' && !order.customer_confirmed && (
+                                  <p className="w-full text-sm text-[#B85D43] font-medium">{quoteError}</p>
                                 )}
                                 {(order.status === 'awaiting_payment' ||
                                   order.status === 'payment_submitted') && (

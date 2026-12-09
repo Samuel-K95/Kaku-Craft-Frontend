@@ -2,9 +2,8 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, getStoredTokens, normalizeError } from '@/lib/api';
+import { api, normalizeError } from '@/lib/api';
 import { ApiConversation, ApiMessage } from '@/types/messaging';
-
 import { WS_BASE_URL } from '@/lib/config';
 
 const WS_BASE = WS_BASE_URL;
@@ -43,33 +42,40 @@ export const InboxPanel: React.FC<{
 
   useEffect(() => {
     if (!activeId) return;
-    const token = getStoredTokens()?.access;
-    if (!token) return;
+    let cancelled = false;
+    let ws: WebSocket | null = null;
 
-    // Prefer Sec-WebSocket-Protocol so the JWT is not stored in query/logs.
-    // Middleware still accepts ?token= as a fallback for older clients.
-    const ws = new WebSocket(`${WS_BASE}/chat/${activeId}/`, [
-      'kaku-jwt',
-      encodeURIComponent(token),
-    ]);
-    wsRef.current = ws;
-    ws.onmessage = (event) => {
-      try {
-        const data = JSON.parse(event.data) as ApiMessage & { type?: string };
-        if (data.body) {
-          setLiveMessages((prev) => {
-            if (prev.some((m) => m.id === data.id)) return prev;
-            return [...prev, data as ApiMessage];
-          });
+    void (async () => {
+      // Short-lived access ticket from httpOnly session — memory only, never persisted.
+      const ticketRes = await fetch('/api/auth/ws-ticket', { credentials: 'include' });
+      if (!ticketRes.ok || cancelled) return;
+      const ticket = (await ticketRes.json()) as { access?: string };
+      if (!ticket.access || cancelled) return;
+
+      ws = new WebSocket(`${WS_BASE}/chat/${activeId}/`, [
+        'kaku-jwt',
+        encodeURIComponent(ticket.access),
+      ]);
+      wsRef.current = ws;
+      ws.onmessage = (event) => {
+        try {
+          const data = JSON.parse(event.data) as ApiMessage & { type?: string };
+          if (data.body) {
+            setLiveMessages((prev) => {
+              if (prev.some((m) => m.id === data.id)) return prev;
+              return [...prev, data as ApiMessage];
+            });
+          }
+        } catch {
+          // ignore non-json
         }
-      } catch {
-        // ignore non-json
-      }
-    };
-    // Mark conversation read when opened by admin/customer.
-    void api.post(`/messaging/conversations/${activeId}/read/`).catch(() => undefined);
+      };
+      void api.post(`/messaging/conversations/${activeId}/read/`).catch(() => undefined);
+    })();
+
     return () => {
-      ws.close();
+      cancelled = true;
+      ws?.close();
       wsRef.current = null;
     };
   }, [activeId]);

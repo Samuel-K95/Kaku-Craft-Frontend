@@ -31,7 +31,7 @@ export const Navigation: React.FC<{ cartCount?: number }> = () => {
     clearLastError,
   } = useCart();
   const showAdminLink = isAdminUser(user);
-  const showExpertLink = isExpertUser(user);
+  const showExpertLink = isExpertUser(user) || isAdminUser(user);
 
   const handleCloseMobile = () => {
     setMobileMenuOpen(false);

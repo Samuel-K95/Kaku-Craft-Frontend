@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, Play, Clock } from 'lucide-react';
+import { CheckCircle2, Play, Clock, AlertCircle } from 'lucide-react';
 import { adminInputClass, adminLabelClass } from '@/components/admin/SlideOverForm';
 import { api, normalizeError } from '@/lib/api';
 import { formatDateOnly } from '@/lib/dates';
@@ -38,14 +38,30 @@ function ProdBadge({ status }: { status: string }) {
   );
 }
 
+function jobStatus(order: ApiOrder): ProdFilter {
+  if (order.production_status === 'completed' || order.expert_completed_at) {
+    return 'completed';
+  }
+  if (order.expert_started_at || order.production_status === 'in_progress') {
+    return 'in_progress';
+  }
+  return 'not_started';
+}
+
 export default function ExpertPage() {
   const queryClient = useQueryClient();
   const [prodFilter, setProdFilter] = useState<ProdFilter>('all');
   const [sortMode, setSortMode] = useState<SortMode>('queue');
   const [daysDraft, setDaysDraft] = useState<Record<number, string>>({});
   const [error, setError] = useState('');
+  const [pendingId, setPendingId] = useState<number | null>(null);
 
-  const { data: jobs = [], isLoading } = useQuery({
+  const {
+    data: jobs = [],
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery({
     queryKey: ['expert-jobs'],
     queryFn: () => api.get<ApiOrder[]>('/orders/expert/jobs/'),
     staleTime: 10 * 1000,
@@ -54,29 +70,40 @@ export default function ExpertPage() {
   const startMutation = useMutation({
     mutationFn: (vars: { id: number; days: number }) =>
       api.post<ApiOrder>(`/orders/${vars.id}/expert/start/`, { days: vars.days }),
+    onMutate: (vars) => {
+      setPendingId(vars.id);
+      setError('');
+    },
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['expert-jobs'] }),
     onError: (err) => setError(normalizeError(err)),
+    onSettled: () => setPendingId(null),
   });
 
   const completeMutation = useMutation({
     mutationFn: (id: number) => api.post<ApiOrder>(`/orders/${id}/expert/complete/`, {}),
+    onMutate: (id) => {
+      setPendingId(id);
+      setError('');
+    },
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['expert-jobs'] }),
     onError: (err) => setError(normalizeError(err)),
+    onSettled: () => setPendingId(null),
   });
 
   const myJobs = useMemo(() => {
     let list = [...jobs];
     if (prodFilter !== 'all') {
-      list = list.filter((o) => (o.production_status || 'not_started') === prodFilter);
+      list = list.filter((o) => jobStatus(o) === prodFilter);
     }
     list.sort((a, b) => {
       if (sortMode === 'queue') {
         const ap = a.queue_position ?? 9999;
         const bp = b.queue_position ?? 9999;
         if (ap !== bp) return ap - bp;
-        const ae = a.queue_entered_at ? new Date(a.queue_entered_at).getTime() : 0;
-        const be = b.queue_entered_at ? new Date(b.queue_entered_at).getTime() : 0;
-        return ae - be;
+        const ae = a.queue_entered_at ? new Date(a.queue_entered_at).getTime() : Number.MAX_SAFE_INTEGER;
+        const be = b.queue_entered_at ? new Date(b.queue_entered_at).getTime() : Number.MAX_SAFE_INTEGER;
+        if (ae !== be) return ae - be;
+        return a.id - b.id;
       }
       if (sortMode === 'newest') {
         return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
@@ -84,11 +111,12 @@ export default function ExpertPage() {
       if (sortMode === 'eta') {
         const ae = a.estimated_ready_at
           ? new Date(a.estimated_ready_at).getTime()
-          : a.estimated_days_remaining ?? 999;
+          : Number.MAX_SAFE_INTEGER;
         const be = b.estimated_ready_at
           ? new Date(b.estimated_ready_at).getTime()
-          : b.estimated_days_remaining ?? 999;
-        return Number(ae) - Number(be);
+          : Number.MAX_SAFE_INTEGER;
+        if (ae !== be) return ae - be;
+        return (a.queue_position ?? 9999) - (b.queue_position ?? 9999);
       }
       return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
     });
@@ -97,10 +125,9 @@ export default function ExpertPage() {
 
   const counts = useMemo(() => {
     return {
-      not_started: jobs.filter((o) => (o.production_status || 'not_started') === 'not_started')
-        .length,
-      in_progress: jobs.filter((o) => o.production_status === 'in_progress').length,
-      completed: jobs.filter((o) => o.production_status === 'completed').length,
+      not_started: jobs.filter((o) => jobStatus(o) === 'not_started').length,
+      in_progress: jobs.filter((o) => jobStatus(o) === 'in_progress').length,
+      completed: jobs.filter((o) => jobStatus(o) === 'completed').length,
     };
   }, [jobs]);
 
@@ -109,6 +136,19 @@ export default function ExpertPage() {
       {error && (
         <div className="mb-4 rounded-2xl bg-[#B85D43]/10 border border-[#B85D43]/20 px-4 py-3 text-xs font-medium text-[#B85D43]">
           {error}
+        </div>
+      )}
+
+      {isError && (
+        <div className="mb-4 rounded-2xl bg-[#B85D43]/10 border border-[#B85D43]/20 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <p className="text-xs font-medium text-[#B85D43]">Couldn’t load your jobs.</p>
+          <button
+            type="button"
+            onClick={() => void refetch()}
+            className="text-[10px] uppercase tracking-widest font-bold text-[#B85D43] underline"
+          >
+            Retry
+          </button>
         </div>
       )}
 
@@ -171,24 +211,51 @@ export default function ExpertPage() {
         {isLoading && (
           <p className="text-sm text-[#2C302E]/50 py-8 text-center">Loading your jobs…</p>
         )}
-        {!isLoading && myJobs.length === 0 && (
+        {!isLoading && !isError && myJobs.length === 0 && (
           <div className="rounded-[28px] border border-[#EFEBE4] bg-[#EFEBE4]/40 p-12 text-center">
-            <p className="font-serif text-2xl text-[#2C302E]">No jobs in this filter.</p>
-            <p className="text-sm font-medium text-[#2C302E]/60 mt-2">
-              Assigned work from the admin will show up here.
+            <p className="font-serif text-2xl text-[#2C302E]">
+              {jobs.length === 0 ? 'No jobs assigned yet.' : 'No jobs in this filter.'}
             </p>
+            <p className="text-sm font-medium text-[#2C302E]/60 mt-2">
+              {jobs.length === 0
+                ? 'Assigned work from the admin will show up here once the deposit clears.'
+                : 'Try another status filter to see the rest of your queue.'}
+            </p>
+            {jobs.length > 0 && prodFilter !== 'all' && (
+              <button
+                type="button"
+                onClick={() => setProdFilter('all')}
+                className="mt-4 text-[10px] uppercase tracking-widest font-bold text-[#B85D43]"
+              >
+                Show all
+              </button>
+            )}
           </div>
         )}
 
         {myJobs.map((order) => {
-          const status = order.production_status || 'not_started';
-          const suggested =
-            order.production_days_override ||
-            order.effective_production_days ||
-            order.production_days_base ||
-            order.estimated_completion_days ||
-            7;
+          const status = jobStatus(order);
+          const depositReady = Boolean(order.has_minimum_deposit);
+          const waitingDeposit = !depositReady && status !== 'completed';
+          const suggested = Math.min(
+            365,
+            Math.max(
+              1,
+              Number(
+                order.production_days_override ||
+                  order.effective_production_days ||
+                  order.production_days_base ||
+                  14
+              ) || 14
+            )
+          );
           const draftDays = daysDraft[order.id] ?? String(suggested);
+          const parseDays = () =>
+            Math.min(365, Math.max(1, Math.round(Number(draftDays) || suggested)));
+          const busy = pendingId === order.id;
+          const canStart = status === 'not_started' && depositReady;
+          const canUpdate = status === 'in_progress';
+          const canComplete = status === 'in_progress' && Boolean(order.expert_started_at);
 
           return (
             <div
@@ -200,6 +267,7 @@ export default function ExpertPage() {
                   <p className="font-mono text-xs font-bold uppercase tracking-widest mb-2">
                     Order #{order.id}
                     {order.queue_position ? ` · Queue #${order.queue_position}` : ''}
+                    {order.assigned_expert_name ? ` · ${order.assigned_expert_name}` : ''}
                   </p>
                   <p className="text-xs font-medium text-[#2C302E]/50">
                     Ordered {new Date(order.created_at).toLocaleDateString()}
@@ -233,6 +301,37 @@ export default function ExpertPage() {
                 ))}
               </div>
 
+              {(order.shipping_address || order.notes) && (
+                <div className="rounded-2xl bg-[#EFEBE4]/40 border border-[#EFEBE4] p-4 mb-5 space-y-2">
+                  {order.shipping_address ? (
+                    <div>
+                      <p className={adminLabelClass}>Ship / contact</p>
+                      <p className="text-sm font-medium text-[#2C302E] mt-1 whitespace-pre-wrap">
+                        {order.shipping_address}
+                      </p>
+                    </div>
+                  ) : null}
+                  {order.notes ? (
+                    <div>
+                      <p className={adminLabelClass}>Order notes</p>
+                      <p className="text-sm font-medium text-[#2C302E]/80 mt-1 whitespace-pre-wrap">
+                        {order.notes}
+                      </p>
+                    </div>
+                  ) : null}
+                </div>
+              )}
+
+              {waitingDeposit && (
+                <div className="mb-5 rounded-2xl border border-[#D4A373]/40 bg-[#D4A373]/10 px-4 py-3 flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 text-[#B85D43] shrink-0 mt-0.5" />
+                  <p className="text-xs font-medium text-[#2C302E]/70">
+                    Waiting on the 50% deposit. You’ll join the production queue and can start
+                    making once payment is verified.
+                  </p>
+                </div>
+              )}
+
               {status !== 'completed' && (
                 <div className="rounded-2xl bg-[#EFEBE4]/50 border border-[#EFEBE4] p-4 mb-5">
                   <label className={adminLabelClass}>Days to finish</label>
@@ -240,7 +339,10 @@ export default function ExpertPage() {
                     <input
                       type="number"
                       min={1}
-                      className={`${adminInputClass} max-w-[120px]`}
+                      max={365}
+                      step={1}
+                      disabled={waitingDeposit || busy}
+                      className={`${adminInputClass} max-w-[120px] disabled:opacity-50`}
                       value={draftDays}
                       onChange={(e) =>
                         setDaysDraft((prev) => ({ ...prev, [order.id]: e.target.value }))
@@ -255,44 +357,52 @@ export default function ExpertPage() {
               )}
 
               <div className="flex flex-wrap gap-2">
-                {status === 'not_started' && (
+                {canStart && (
                   <button
                     type="button"
+                    disabled={busy}
                     onClick={() =>
                       startMutation.mutate({
                         id: order.id,
-                        days: Math.max(1, Number(draftDays) || suggested),
+                        days: parseDays(),
                       })
                     }
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#B85D43] text-white text-[10px] uppercase tracking-widest font-bold hover:bg-[#9c4d37]"
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#B85D43] text-white text-[10px] uppercase tracking-widest font-bold hover:bg-[#9c4d37] disabled:opacity-50"
                   >
                     <Play className="w-3.5 h-3.5" />
-                    Start Making
+                    {busy ? 'Starting…' : 'Start Making'}
                   </button>
                 )}
-                {status === 'in_progress' && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        startMutation.mutate({
-                          id: order.id,
-                          days: Math.max(1, Number(draftDays) || suggested),
-                        })
-                      }
-                      className="px-4 py-2.5 rounded-full border border-[#2C302E]/15 text-[10px] uppercase tracking-widest font-bold hover:bg-[#FDFBF7]"
-                    >
-                      Update Days
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => completeMutation.mutate(order.id)}
-                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#52796F] text-white text-[10px] uppercase tracking-widest font-bold hover:bg-[#3f5c55]"
-                    >
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      Mark Finished
-                    </button>
-                  </>
+                {canUpdate && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() =>
+                      startMutation.mutate({
+                        id: order.id,
+                        days: parseDays(),
+                      })
+                    }
+                    className="px-4 py-2.5 rounded-full border border-[#2C302E]/15 text-[10px] uppercase tracking-widest font-bold hover:bg-[#FDFBF7] disabled:opacity-50"
+                  >
+                    {busy ? 'Saving…' : 'Update Days'}
+                  </button>
+                )}
+                {canComplete && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => completeMutation.mutate(order.id)}
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#52796F] text-white text-[10px] uppercase tracking-widest font-bold hover:bg-[#3f5c55] disabled:opacity-50"
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    {busy ? 'Finishing…' : 'Mark Finished'}
+                  </button>
+                )}
+                {status === 'not_started' && !depositReady && (
+                  <p className="text-xs font-medium text-[#2C302E]/50 self-center">
+                    Start unlocks after deposit verification.
+                  </p>
                 )}
                 {status === 'completed' && (
                   <p className="text-xs font-medium text-[#52796F]">

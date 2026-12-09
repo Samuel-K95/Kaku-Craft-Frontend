@@ -8,7 +8,7 @@ import { RoleGate } from '@/components/auth/RoleGate';
 import { useAuth } from '@/context/AuthContext';
 
 function ExpertShell({ children }: { children: React.ReactNode }) {
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
 
   return (
     <main className="relative min-h-screen py-16 px-4 md:px-8 lg:px-12 bg-[#FDFBF7]/70 backdrop-blur-sm text-[#2C302E] select-none">
@@ -28,13 +28,19 @@ function ExpertShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="flex items-center gap-4 bg-[#EFEBE4]/50 border border-[#EFEBE4] rounded-[24px] px-5 py-4">
-            <div className="relative w-12 h-12 rounded-full overflow-hidden border-2 border-[#D4A373]/40 shrink-0">
-              <Image
-                src={user?.avatarUrl || 'https://i.pravatar.cc/150?img=12'}
-                alt={user?.fullName || 'Expert'}
-                fill
-                className="object-cover"
-              />
+            <div className="relative w-12 h-12 rounded-full overflow-hidden border-2 border-[#D4A373]/40 shrink-0 bg-[#EFEBE4]">
+              {user?.avatarUrl ? (
+                <Image
+                  src={user.avatarUrl}
+                  alt={user?.fullName || 'Expert'}
+                  fill
+                  className="object-cover"
+                />
+              ) : (
+                <div className="absolute inset-0 flex items-center justify-center font-serif text-lg font-bold text-[#52796F]">
+                  {(user?.fullName || 'E').charAt(0).toUpperCase()}
+                </div>
+              )}
             </div>
             <div>
               <p className="font-serif text-lg font-bold">{user?.fullName || 'Expert'}</p>
@@ -42,12 +48,21 @@ function ExpertShell({ children }: { children: React.ReactNode }) {
                 Expert
               </p>
             </div>
-            <Link
-              href="/"
-              className="ml-2 text-[10px] uppercase tracking-widest font-bold text-[#2C302E]/50 hover:text-[#B85D43]"
-            >
-              Shop
-            </Link>
+            <div className="ml-2 flex flex-col gap-1">
+              <Link
+                href="/"
+                className="text-[10px] uppercase tracking-widest font-bold text-[#2C302E]/50 hover:text-[#B85D43]"
+              >
+                Shop
+              </Link>
+              <button
+                type="button"
+                onClick={() => logout()}
+                className="text-left text-[10px] uppercase tracking-widest font-bold text-[#2C302E]/50 hover:text-[#B85D43]"
+              >
+                Sign out
+              </button>
+            </div>
           </div>
         </div>
 

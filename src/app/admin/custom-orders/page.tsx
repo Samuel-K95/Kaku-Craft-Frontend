@@ -35,6 +35,7 @@ export default function AdminCustomOrdersPage() {
   } | null>(null);
   const [adminNote, setAdminNote] = useState('');
   const [reviewLoading, setReviewLoading] = useState(false);
+  const [reviewError, setReviewError] = useState('');
 
   const { data: orders = [], isLoading } = useQuery<ApiCustomOrder[]>({
     queryKey: ['admin-custom-orders', statusFilter],
@@ -313,6 +314,7 @@ export default function AdminCustomOrdersPage() {
                     onClick={() => {
                       setReviewProof({ order, proof: pendingProof });
                       setAdminNote('');
+                      setReviewError('');
                     }}
                     className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#B85D43] text-white text-[10px] uppercase tracking-widest font-bold"
                   >
@@ -321,7 +323,7 @@ export default function AdminCustomOrdersPage() {
                   </button>
                 )}
 
-                {order.status === 'in_progress' && (
+                {order.status === 'in_progress' && Number(order.remaining_amount) <= 0 && (
                   <button
                     type="button"
                     onClick={() => statusMutation.mutate({ id: order.id, status: 'completed' })}
@@ -330,15 +332,16 @@ export default function AdminCustomOrdersPage() {
                     Mark Completed
                   </button>
                 )}
+                {order.status === 'in_progress' && Number(order.remaining_amount) > 0 && (
+                  <p className="text-[10px] font-medium text-[#2C302E]/50 self-center">
+                    Remaining balance {formatEtb(order.remaining_amount)} must clear before completion.
+                  </p>
+                )}
 
-                {order.status === 'payment_submitted' && order.has_minimum_deposit && (
-                  <button
-                    type="button"
-                    onClick={() => statusMutation.mutate({ id: order.id, status: 'in_progress' })}
-                    className="px-5 py-2.5 rounded-full bg-[#52796F] text-white text-[10px] uppercase tracking-widest font-bold"
-                  >
-                    Start Production
-                  </button>
+                {order.status === 'payment_submitted' && (
+                  <p className="text-[10px] font-medium text-[#2C302E]/50 self-center">
+                    Approve the pending proof to move this commission into production.
+                  </p>
                 )}
               </div>
             </div>
@@ -401,12 +404,17 @@ export default function AdminCustomOrdersPage() {
               className="w-full bg-[#EFEBE4]/50 border border-[#EFEBE4] rounded-2xl px-5 py-3 text-sm outline-none focus:border-[#B85D43]/40"
             />
 
+            {reviewError ? (
+              <p className="text-sm font-medium text-[#B85D43]">{reviewError}</p>
+            ) : null}
+
             <div className="flex gap-4">
               <button
                 type="button"
                 disabled={reviewLoading}
                 onClick={async () => {
                   setReviewLoading(true);
+                  setReviewError('');
                   try {
                     await reviewMutation.mutateAsync({
                       proofId: reviewProof.proof.id,
@@ -414,7 +422,7 @@ export default function AdminCustomOrdersPage() {
                       admin_note: adminNote,
                     });
                   } catch (err) {
-                    setError(normalizeError(err));
+                    setReviewError(normalizeError(err));
                   } finally {
                     setReviewLoading(false);
                   }
@@ -429,6 +437,7 @@ export default function AdminCustomOrdersPage() {
                 disabled={reviewLoading}
                 onClick={async () => {
                   setReviewLoading(true);
+                  setReviewError('');
                   try {
                     await reviewMutation.mutateAsync({
                       proofId: reviewProof.proof.id,
@@ -436,7 +445,7 @@ export default function AdminCustomOrdersPage() {
                       admin_note: adminNote,
                     });
                   } catch (err) {
-                    setError(normalizeError(err));
+                    setReviewError(normalizeError(err));
                   } finally {
                     setReviewLoading(false);
                   }
