@@ -8,12 +8,15 @@ import {
   tiktokEmbedSrc,
 } from '@/data/tiktokSpotlight';
 import { useIsMobile } from '@/hooks/useMediaQuery';
+import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion';
 
 const CLIPS = TIKTOK_SPOTLIGHT_CLIPS;
 const N = CLIPS.length;
 
 export const TikTokSpotlight: React.FC = () => {
   const isMobile = useIsMobile();
+  const prefersReducedMotion = usePrefersReducedMotion();
+  const useCarouselLayout = isMobile || prefersReducedMotion;
   const containerRef = useRef<HTMLElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const [progress, setProgress] = useState(0);
@@ -22,7 +25,7 @@ export const TikTokSpotlight: React.FC = () => {
   const lockProgressRef = useRef(0);
 
   const handleScroll = useCallback(() => {
-    if (isMobile) return;
+    if (useCarouselLayout) return;
     const el = containerRef.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
@@ -30,7 +33,7 @@ export const TikTokSpotlight: React.FC = () => {
     if (total <= 0) return;
     const raw = -rect.top / total;
     setProgress(Math.min(1, Math.max(0, raw)));
-  }, [isMobile]);
+  }, [useCarouselLayout]);
 
   useEffect(() => {
     window.addEventListener('scroll', handleScroll, { passive: true });
@@ -43,21 +46,25 @@ export const TikTokSpotlight: React.FC = () => {
   }, [handleScroll]);
 
   const scrollIndex = Math.min(N - 1, Math.floor(progress * N * 0.999));
-  const activeIndex = isMobile ? mobileIndex : (manualIndex ?? scrollIndex);
+  const activeIndex = useCarouselLayout ? mobileIndex : (manualIndex ?? scrollIndex);
 
   useEffect(() => {
-    if (isMobile || manualIndex === null) return;
+    if (useCarouselLayout || manualIndex === null) return;
     if (Math.abs(progress - lockProgressRef.current) > 0.06) {
       setManualIndex(null);
     }
-  }, [progress, manualIndex, isMobile]);
+  }, [progress, manualIndex, useCarouselLayout]);
 
   const lockTo = (index: number) => {
     const next = Math.min(N - 1, Math.max(0, index));
-    if (isMobile) {
+    if (useCarouselLayout) {
       setMobileIndex(next);
       const card = trackRef.current?.querySelector<HTMLElement>(`[data-index="${next}"]`);
-      card?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+      card?.scrollIntoView({
+        behavior: prefersReducedMotion ? 'auto' : 'smooth',
+        inline: 'center',
+        block: 'nearest',
+      });
       return;
     }
     lockProgressRef.current = progress;
@@ -80,7 +87,7 @@ export const TikTokSpotlight: React.FC = () => {
           Stitches in <span className="italic font-normal text-[#B85D43]">motion.</span>
         </h2>
         <p className="text-xs sm:text-sm text-[#2C302E]/60 max-w-md font-medium leading-relaxed">
-          {isMobile
+          {useCarouselLayout
             ? 'Swipe the reels sideways — tap View more for the full TikTok feed.'
             : 'Scroll to move through the reels — or use the arrows. Full feed lives on TikTok.'}
         </p>
@@ -97,8 +104,8 @@ export const TikTokSpotlight: React.FC = () => {
     </div>
   );
 
-  // ——— Mobile: compact horizontal snap carousel (no sticky scroll hijack) ———
-  if (isMobile) {
+  // ——— Mobile / reduced-motion: compact horizontal snap carousel ———
+  if (useCarouselLayout) {
     return (
       <section className="relative w-full py-12 border-y border-[#EFEBE4]/80 bg-transparent overflow-x-hidden">
         {header}
@@ -181,7 +188,7 @@ export const TikTokSpotlight: React.FC = () => {
       ref={containerRef}
       className="relative w-full h-[220vh] bg-transparent border-y border-[#EFEBE4]/80"
     >
-      <div className="sticky top-0 h-screen w-full overflow-hidden flex flex-col bg-transparent">
+      <div className="sticky top-16 sm:top-20 h-[calc(100svh-4rem)] sm:h-[calc(100svh-5rem)] w-full overflow-hidden flex flex-col bg-transparent">
         <div
           className="pointer-events-none absolute inset-0"
           style={{
@@ -285,7 +292,7 @@ export const TikTokSpotlight: React.FC = () => {
             </span>
             <div className="relative flex-1 h-[2px] bg-[#2C302E]/10 rounded-full overflow-hidden">
               <div
-                className="absolute inset-y-0 left-0 bg-gradient-to-r from-[#B85D43] to-[#D4A373] rounded-full transition-[width] duration-150 ease-out"
+                className="absolute inset-y-0 left-0 bg-gradient-to-r from-[#B85D43] to-[#D4A373] rounded-full"
                 style={{ width: `${progress * 100}%` }}
               />
             </div>

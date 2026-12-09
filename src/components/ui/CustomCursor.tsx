@@ -4,18 +4,25 @@
 'use client';
 
 import React, { useEffect, useRef } from 'react';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion';
 
 export const CustomCursor: React.FC = () => {
   const dotRef = useRef<HTMLDivElement>(null);
   const outlineRef = useRef<HTMLDivElement>(null);
+  const prefersReducedMotion = usePrefersReducedMotion();
+  const isFinePointer = useMediaQuery('(pointer: fine)');
 
   useEffect(() => {
-    // Disable on touch-only devices to avoid interference with mobile UX
-    if (window.matchMedia('(pointer: coarse)').matches) return;
+    if (prefersReducedMotion || !isFinePointer) return;
 
     const dot = dotRef.current;
     const outline = outlineRef.current;
     if (!dot || !outline) return;
+
+    const prevCursor = document.body.style.cursor;
+    document.body.style.cursor = 'none';
+    document.documentElement.style.cursor = 'none';
 
     const delay = 8;
     let _x = window.innerWidth / 2;
@@ -128,8 +135,12 @@ export const CustomCursor: React.FC = () => {
       document.removeEventListener('mouseenter', handleMouseEnter);
       document.removeEventListener('mouseleave', handleMouseLeave);
       cancelAnimationFrame(animationFrameId);
+      document.body.style.cursor = prevCursor;
+      document.documentElement.style.cursor = '';
     };
-  }, []);
+  }, [prefersReducedMotion, isFinePointer]);
+
+  if (prefersReducedMotion || !isFinePointer) return null;
 
   return (
     <>

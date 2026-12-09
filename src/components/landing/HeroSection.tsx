@@ -7,6 +7,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import Image from 'next/image';
 import { Scissors, ArrowRight } from 'lucide-react';
 import { useIsMobile } from '@/hooks/useMediaQuery';
+import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion';
 
 interface HeroSectionProps {
   onExploreClick: () => void;
@@ -18,11 +19,12 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
   yarnAssetSrc = '/images/crochet_yarn_needles.png'
 }) => {
   const isMobile = useIsMobile();
+  const prefersReducedMotion = usePrefersReducedMotion();
   const [mousePos, setMousePos] = useState({ x: 0, y: 0, tiltX: 0, tiltY: 0 });
   const heroRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
-    if (isMobile) {
+    if (isMobile || prefersReducedMotion) {
       setMousePos({ x: 0, y: 0, tiltX: 0, tiltY: 0 });
       return;
     }
@@ -43,7 +45,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
 
     window.addEventListener('mousemove', handleMouseMove);
     return () => window.removeEventListener('mousemove', handleMouseMove);
-  }, [isMobile]);
+  }, [isMobile, prefersReducedMotion]);
 
   return (
     <section 
@@ -82,7 +84,9 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
           style={{
             transform: `translate3d(${mousePos.x * -0.45}px, ${mousePos.y * -0.45}px, 0) perspective(1000px) rotateX(${mousePos.tiltX * -0.35}deg) rotateY(${mousePos.tiltY * -0.35}deg)`,
             transformStyle: 'preserve-3d',
-            transition: 'transform 0.18s cubic-bezier(0.16, 1, 0.3, 1)',
+            transition: prefersReducedMotion
+              ? undefined
+              : 'transform 0.18s cubic-bezier(0.16, 1, 0.3, 1)',
           }}
         >
           <h1 className="font-serif font-black text-[17vw] lg:text-[18vw] leading-[0.88] text-[#B85D43] opacity-95 uppercase drop-shadow-md flex flex-col items-center justify-center select-none will-change-transform">
@@ -93,12 +97,14 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
           </h1>
         </div>
 
-        {/* Layer 2: Editorial Floating Badge */}
+        {/* Layer 2: Editorial Floating Badge — lg+ so it doesn’t collide with type mid-width */}
         <div 
-          className="absolute left-4 md:left-12 lg:left-16 top-1/4 -translate-y-1/2 z-10 hidden sm:flex flex-col items-center justify-center pointer-events-none"
+          className="absolute left-4 md:left-12 lg:left-16 top-1/4 -translate-y-1/2 z-10 hidden lg:flex flex-col items-center justify-center pointer-events-none"
           style={{
             transform: `translate3d(${mousePos.x * -1.2}px, ${mousePos.y * -1.2}px, 0) rotate(${mousePos.x * -0.3 - 12}deg)`,
-            transition: 'transform 0.22s cubic-bezier(0.16, 1, 0.3, 1)',
+            transition: prefersReducedMotion
+              ? undefined
+              : 'transform 0.22s cubic-bezier(0.16, 1, 0.3, 1)',
           }}
         >
           <div className="w-24 h-24 md:w-28 md:h-28 rounded-full border-2 border-[#1C4E4F] p-1 flex items-center justify-center bg-[#FDFBF7]/90 backdrop-blur-md shadow-2xl">
@@ -116,7 +122,9 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
           style={{
             transform: `translate3d(${mousePos.x * 1.3}px, ${mousePos.y * 1.3}px, 0) perspective(1000px) rotateX(${mousePos.tiltX}deg) rotateY(${mousePos.tiltY}deg)`,
             transformStyle: 'preserve-3d',
-            transition: 'transform 0.15s cubic-bezier(0.16, 1, 0.3, 1)',
+            transition: prefersReducedMotion
+              ? undefined
+              : 'transform 0.15s cubic-bezier(0.16, 1, 0.3, 1)',
           }}
         >
           <div className="relative w-[min(280px,78vw)] h-[min(280px,78vw)] sm:w-[440px] sm:h-[440px] md:w-[540px] md:h-[540px] lg:w-[620px] lg:h-[620px]">
@@ -133,17 +141,19 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
               fill
               priority
               sizes="(max-width: 640px) 320px, (max-width: 1024px) 540px, 620px"
-              className="object-contain object-bottom filter drop-shadow-[0_25px_35px_rgba(44,48,46,0.35)] pointer-events-auto cursor-grab active:cursor-grabbing hover:scale-[1.03] transition-transform duration-500"
+              className="object-contain object-bottom filter drop-shadow-[0_25px_35px_rgba(44,48,46,0.35)] pointer-events-none hover:scale-[1.03] transition-transform duration-500"
             />
           </div>
         </div>
 
-        {/* Layer 4: Editorial Floating Feature Tag */}
+        {/* Layer 4: Editorial Floating Feature Tag — lg+ to avoid type collision */}
         <div 
-          className="absolute right-4 md:right-12 lg:right-16 top-1/3 z-10 hidden sm:block pointer-events-none"
+          className="absolute right-4 md:right-12 lg:right-16 top-1/3 z-10 hidden lg:block pointer-events-none"
           style={{
             transform: `translate3d(${mousePos.x * 0.85}px, ${mousePos.y * 0.85}px, 0)`,
-            transition: 'transform 0.22s cubic-bezier(0.16, 1, 0.3, 1)',
+            transition: prefersReducedMotion
+              ? undefined
+              : 'transform 0.22s cubic-bezier(0.16, 1, 0.3, 1)',
           }}
         >
           <div className="bg-[#FDFBF7]/90 backdrop-blur-md border border-[#EFEBE4] p-4 rounded-2xl shadow-xl max-w-[200px] space-y-1">

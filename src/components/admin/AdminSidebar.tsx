@@ -36,7 +36,7 @@ export const AdminSidebar: React.FC = () => {
 
   return (
     <aside className="w-full lg:w-72 shrink-0 self-start lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)]">
-      <div className="bg-[#EFEBE4]/50 p-6 rounded-[28px] border border-[#EFEBE4] backdrop-blur-sm">
+      <div className="bg-[#EFEBE4] p-6 rounded-[28px] border border-[#D4A373]/20 shadow-sm">
         <div className="flex items-center space-x-4 mb-8">
           <div className="relative w-14 h-14 rounded-full overflow-hidden border-2 border-[#D4A373]/40 shadow-sm">
             <Image

@@ -1,28 +1,24 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #fdfbf7;
+  --foreground: #2c302e;
+  --clay: #efebe4;
+  --terracotta: #b85d43;
+  --sand: #d4a373;
+  --sage: #52796f;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  /* Next font vars (--font-sans / --font-serif / --font-mono) from layout.tsx */
+  font-family: var(--font-sans), system-ui, sans-serif;
 }
 
 @keyframes spotlight-drift {
@@ -57,4 +53,11 @@ body {
 
 .animate-spotlight-scan {
   animation: spotlight-scan 4.5s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-spotlight-drift,
+  .animate-spotlight-scan {
+    animation: none;
+  }
 }

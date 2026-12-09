@@ -3,15 +3,14 @@
 // ============================================================================
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Menu, Search, ShoppingBag, User } from 'lucide-react';
+import { Menu, Search, ShoppingBag, User, X } from 'lucide-react';
 import { CartDrawer } from '@/components/ui/CartDrawer';
 import { SearchModal } from '@/components/ui/SearchModal';
 import { NotificationMenu } from '@/components/layout/NotificationMenu';
-import { PRODUCTS } from '@/data/products'; // Mock data for now
-import { isAdminUser, isExpertUser } from '@/data/mockStore';
+import { canAccessExpertDesk, isAdminUser } from '@/lib/roles';
 import { useAuth } from '@/context/AuthContext';
 import { useCart } from '@/context/CartContext';
 
@@ -31,11 +30,26 @@ export const Navigation: React.FC<{ cartCount?: number }> = () => {
     clearLastError,
   } = useCart();
   const showAdminLink = isAdminUser(user);
-  const showExpertLink = isExpertUser(user) || isAdminUser(user);
+  const showExpertLink = canAccessExpertDesk(user);
 
   const handleCloseMobile = () => {
     setMobileMenuOpen(false);
   };
+
+  // Lock page scroll while the mobile drawer is open.
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [mobileMenuOpen]);
+
+  // Close drawer on route change.
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [pathname]);
 
   const navLinks = [
     { path: '/', label: 'Home' },
@@ -46,17 +60,22 @@ export const Navigation: React.FC<{ cartCount?: number }> = () => {
 
   return (
     <>
-      <header className="sticky top-0 z-50 backdrop-blur-md bg-[#EFEBE4] border-b border-[#EFEBE4] transition-all duration-300 select-none">
+      <header className="sticky top-0 z-50 bg-[#EFEBE4] border-b border-[#D4A373]/20 transition-all duration-300 select-none">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-12 h-16 sm:h-20 flex items-center justify-between">
           
           {/* Left Navigation */}
           <div className="flex items-center space-x-8">
             <button 
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="p-2 -ml-2 rounded-full hover:bg-[#FDFBF7]/80 transition-colors duration-200 md:hidden"
-              aria-label="Toggle navigation menu"
+              className="p-2 -ml-2 rounded-full hover:bg-[#FDFBF7] transition-colors duration-200 md:hidden"
+              aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              aria-expanded={mobileMenuOpen}
             >
-              <Menu className="w-6 h-6 text-[#2C302E]" />
+              {mobileMenuOpen ? (
+                <X className="w-6 h-6 text-[#2C302E]" />
+              ) : (
+                <Menu className="w-6 h-6 text-[#2C302E]" />
+              )}
             </button>
 
             <nav className="hidden md:flex items-center space-x-8 text-xs tracking-[0.2em] uppercase font-medium">
@@ -189,15 +208,26 @@ export const Navigation: React.FC<{ cartCount?: number }> = () => {
           </div>
         </div>
 
-        {/* Mobile Drawer */}
+        {/* Mobile Drawer — opaque clay so landing motion never shows through */}
         {mobileMenuOpen && (
-          <div className="md:hidden fixed inset-0 top-20 bg-[#EFEBE4]/95 backdrop-blur-md z-40 p-8 flex flex-col justify-between border-t border-[#EFEBE4]">
-            <div className="space-y-6">
-              <p className="text-xs font-bold tracking-widest text-[#D4A373] uppercase font-mono">Navigation</p>
+          <div
+            className="md:hidden fixed inset-x-0 bottom-0 top-16 sm:top-20 z-[70] bg-[#EFEBE4] p-8 flex flex-col justify-between border-t border-[#D4A373]/25 shadow-[0_12px_40px_rgba(44,48,46,0.12)]"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Navigation menu"
+          >
+            <div className="space-y-6 overflow-y-auto">
+              <p className="text-xs font-bold tracking-widest text-[#D4A373] uppercase font-mono">
+                Navigation
+              </p>
               <ul className="space-y-4 font-serif text-2xl text-[#2C302E]">
                 {navLinks.map((link, idx) => (
                   <li key={link.path}>
-                    <Link href={link.path} onClick={handleCloseMobile}>
+                    <Link
+                      href={link.path}
+                      onClick={handleCloseMobile}
+                      className="hover:text-[#B85D43] transition-colors"
+                    >
                       0{idx + 1}. {link.label}
                     </Link>
                   </li>
@@ -205,7 +235,11 @@ export const Navigation: React.FC<{ cartCount?: number }> = () => {
                 {isAuthenticated ? (
                   <>
                     <li>
-                      <Link href="/account" onClick={handleCloseMobile}>
+                      <Link
+                        href="/account"
+                        onClick={handleCloseMobile}
+                        className="hover:text-[#B85D43] transition-colors"
+                      >
                         0{navLinks.length + 1}. My Account
                       </Link>
                     </li>
@@ -216,7 +250,7 @@ export const Navigation: React.FC<{ cartCount?: number }> = () => {
                           logout();
                           handleCloseMobile();
                         }}
-                        className="text-left"
+                        className="text-left hover:text-[#B85D43] transition-colors"
                       >
                         0{navLinks.length + 2}. Sign Out
                       </button>
@@ -225,12 +259,20 @@ export const Navigation: React.FC<{ cartCount?: number }> = () => {
                 ) : (
                   <>
                     <li>
-                      <Link href="/signin" onClick={handleCloseMobile}>
+                      <Link
+                        href="/signin"
+                        onClick={handleCloseMobile}
+                        className="hover:text-[#B85D43] transition-colors"
+                      >
                         0{navLinks.length + 1}. Sign In
                       </Link>
                     </li>
                     <li>
-                      <Link href="/register" onClick={handleCloseMobile}>
+                      <Link
+                        href="/register"
+                        onClick={handleCloseMobile}
+                        className="hover:text-[#B85D43] transition-colors"
+                      >
                         0{navLinks.length + 2}. Register
                       </Link>
                     </li>
@@ -260,7 +302,7 @@ export const Navigation: React.FC<{ cartCount?: number }> = () => {
                 )}
               </ul>
             </div>
-            <div className="pt-6 border-t border-[#EFEBE4] text-xs text-[#2C302E]/60 space-y-2 font-mono">
+            <div className="pt-6 border-t border-[#D4A373]/20 text-xs text-[#2C302E]/70 space-y-2 font-mono">
               <p>Handmade in Addis Ababa • Worldwide Shipping</p>
               <p>© {new Date().getFullYear()} KAKU CRAFT. All Rights Reserved.</p>
             </div>

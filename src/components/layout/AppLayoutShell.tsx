@@ -6,6 +6,17 @@ import { Navigation } from '@/components/layout/Navigation';
 import { Footer } from '@/components/layout/Footer';
 import { FaqAssistantWidget } from '@/components/cms/FaqAssistantWidget';
 import { ImpersonationBanner } from '@/components/auth/ImpersonationBanner';
+import { FloatingYarnThreads } from '@/components/ui/FloatingYarnThreads';
+import { CustomCursor } from '@/components/ui/CustomCursor';
+
+function isMarketingStorefront(pathname: string): boolean {
+  return (
+    pathname === '/' ||
+    pathname.startsWith('/shop') ||
+    pathname.startsWith('/about') ||
+    pathname.startsWith('/contact')
+  );
+}
 
 export function AppLayoutShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -19,11 +30,20 @@ export function AppLayoutShell({ children }: { children: React.ReactNode }) {
     !pathname.startsWith('/expert');
 
   const isAuthPage = pathname === '/signin' || pathname === '/register';
-  const showImpersonationBanner = !pathname.startsWith('/admin') && !isAuthPage;
+  const showAmbientMotion = isMarketingStorefront(pathname);
 
   return (
     <>
-      {showImpersonationBanner && <ImpersonationBanner />}
+      {/* Ambient motion only on marketing pages — not account/admin/expert. */}
+      {showAmbientMotion && (
+        <>
+          <FloatingYarnThreads />
+          <CustomCursor />
+        </>
+      )}
+
+      {/* Global so exit-impersonation works on shop, account, expert, and admin. */}
+      {!isAuthPage && <ImpersonationBanner />}
       {isCustomerPage && <Navigation />}
       <div
         className={`relative z-10 ${

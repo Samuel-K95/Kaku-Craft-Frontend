@@ -5,6 +5,7 @@
 
 import React, { useEffect, useRef } from 'react';
 import { FloatingYarnProps } from '@/types';
+import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion';
 
 interface Point3D {
   x: number;
@@ -74,8 +75,10 @@ export const FloatingYarnThreads: React.FC<Partial<FloatingYarnProps>> = ({
   color = '#B85D43',
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const prefersReducedMotion = usePrefersReducedMotion();
 
   useEffect(() => {
+    if (prefersReducedMotion) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -245,7 +248,9 @@ export const FloatingYarnThreads: React.FC<Partial<FloatingYarnProps>> = ({
       window.removeEventListener('resize', handleResize);
       cancelAnimationFrame(animationFrameId);
     };
-  }, [side, color]); // Consistently kept dependencies
+  }, [side, color, prefersReducedMotion]);
+
+  if (prefersReducedMotion) return null;
 
   return (
     <div

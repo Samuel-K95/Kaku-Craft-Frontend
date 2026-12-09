@@ -8,6 +8,7 @@ import Image from 'next/image';
 import { Product } from '@/types';
 import { formatEtb } from '@/lib/money';
 import { useIsMobile } from '@/hooks/useMediaQuery';
+import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion';
 
 interface InteractiveLineupProps {
   products: Product[];
@@ -172,6 +173,8 @@ export const InteractiveLineup: React.FC<InteractiveLineupProps> = ({
   onSelectProduct,
 }) => {
   const isMobile = useIsMobile();
+  const prefersReducedMotion = usePrefersReducedMotion();
+  const useStaticLayout = isMobile || prefersReducedMotion;
   const containerRef = useRef<HTMLDivElement>(null);
   const [totalProgress, setTotalProgress] = useState(0);
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
@@ -180,7 +183,7 @@ export const InteractiveLineup: React.FC<InteractiveLineupProps> = ({
   const totalItems = displayProducts.length;
 
   const handleScroll = useCallback(() => {
-    if (isMobile || !containerRef.current) return;
+    if (useStaticLayout || !containerRef.current) return;
     const rect = containerRef.current.getBoundingClientRect();
     const windowHeight = window.innerHeight;
     const triggerStart = windowHeight * 0.5;
@@ -189,10 +192,10 @@ export const InteractiveLineup: React.FC<InteractiveLineupProps> = ({
     if (totalDistance > 0) {
       setTotalProgress(Math.min(Math.max(currentDistance / totalDistance, 0), 1));
     }
-  }, [isMobile]);
+  }, [useStaticLayout]);
 
   useEffect(() => {
-    if (isMobile) return;
+    if (useStaticLayout) return;
     window.addEventListener('scroll', handleScroll, { passive: true });
     window.addEventListener('resize', handleScroll);
     handleScroll();
@@ -200,7 +203,7 @@ export const InteractiveLineup: React.FC<InteractiveLineupProps> = ({
       window.removeEventListener('scroll', handleScroll);
       window.removeEventListener('resize', handleScroll);
     };
-  }, [handleScroll, isMobile]);
+  }, [handleScroll, useStaticLayout]);
 
   const getLetterStyle = (index: number) => {
     const enterSlice = 0.36 / TOTAL_LETTERS;
@@ -234,10 +237,10 @@ export const InteractiveLineup: React.FC<InteractiveLineupProps> = ({
       opacity = 0;
     }
 
+    // No CSS transition on scrubbed props — avoids fighting the wheel.
     return {
       transform: `translate3d(0, ${translateY}, 0)`,
       opacity,
-      transition: 'transform 0.35s ease-out, opacity 0.25s ease-out',
     };
   };
 
@@ -282,7 +285,6 @@ export const InteractiveLineup: React.FC<InteractiveLineupProps> = ({
     return {
       transform: `translate3d(0, ${translateY}, 0) scale(${scale})`,
       opacity,
-      transition: 'transform 0.4s ease-out, opacity 0.3s ease-out',
     };
   };
 
@@ -302,8 +304,8 @@ export const InteractiveLineup: React.FC<InteractiveLineupProps> = ({
     textOpacity = 0.4 + p * 0.45;
   }
 
-  // ——— Mobile: static grid, no sticky scroll theater ———
-  if (isMobile) {
+  // ——— Mobile / reduced-motion: static grid, no sticky scroll theater ———
+  if (useStaticLayout) {
     return (
       <section className="relative w-full bg-[#EFEBE4]/70 border-y border-[#EFEBE4] py-12 px-4 overflow-x-hidden">
         <div className="text-center mb-8 space-y-1">
@@ -342,11 +344,11 @@ export const InteractiveLineup: React.FC<InteractiveLineupProps> = ({
   return (
     <section
       ref={containerRef}
-      className="relative w-full h-[650vh] bg-[#EFEBE4]/70 border-y border-[#EFEBE4]"
+      className="relative w-full h-[500vh] bg-[#EFEBE4]/70 border-y border-[#EFEBE4]"
     >
-      <div className="sticky top-0 h-screen w-full flex flex-col justify-between items-center overflow-hidden px-4 md:px-12 py-8 select-none z-10">
+      <div className="sticky top-16 sm:top-20 h-[calc(100svh-4rem)] sm:h-[calc(100svh-5rem)] w-full flex flex-col justify-between items-center overflow-hidden px-4 md:px-12 py-8 select-none z-10">
         <div
-          className="absolute inset-0 z-0 flex flex-col items-center justify-center pointer-events-none transition-all duration-300"
+          className="absolute inset-0 z-0 flex flex-col items-center justify-center pointer-events-none"
           style={{
             filter: `blur(${textBlur}px)`,
             opacity: textOpacity,
