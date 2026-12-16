@@ -10,7 +10,7 @@ import { ApiSiteContent } from '@/types/cms';
 interface NewArrivalsProps {
   products: Product[];
   onSelectProduct: (product: Product) => void;
-  onAddToCart: (product: Product) => void;
+  onAddToCart: (product: Product, size?: string) => void;
 }
 
 export const NewArrivals: React.FC<NewArrivalsProps> = ({

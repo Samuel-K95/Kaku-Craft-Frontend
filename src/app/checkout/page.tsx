@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import { UploadCloud, CheckCircle, Info } from 'lucide-react';
 import Link from 'next/link';
@@ -57,14 +57,22 @@ function writePendingCheckout(payload: PendingCheckout | null) {
 export default function CheckoutPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { items: cartItems, totalPrice, depositRequired, isCartLoading, hasUnsyncedGuestLines } =
-    useCart();
+  const {
+    items: cartItems,
+    totalPrice,
+    depositRequired,
+    isCartLoading,
+    hasUnsyncedGuestLines,
+    retryGuestCartMerge,
+    emptyCartAfterCheckout,
+  } = useCart();
   const { user, isAuthenticated, isLoading: authLoading } = useAuth();
 
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [createdOrder, setCreatedOrder] = useState<ApiOrder | null>(null);
   const [orderSnapshot, setOrderSnapshot] = useState<LocalCartItem[]>([]);
   const [restoring, setRestoring] = useState(true);
+  const mergeRetryRef = useRef(false);
 
   // Form State
   const [fullName, setFullName] = useState(user?.fullName || '');
@@ -89,6 +97,22 @@ export default function CheckoutPage() {
     setFullName((prev) => prev || user.fullName || '');
     setEmail((prev) => prev || user.email || '');
   }, [user]);
+
+  // Guests must sign in first; keep cart in localStorage and return here after auth.
+  useEffect(() => {
+    if (authLoading) return;
+    if (isAuthenticated) return;
+    router.replace(`/signin?next=${encodeURIComponent('/checkout')}`);
+  }, [authLoading, isAuthenticated, router]);
+
+  // One-shot retry if a prior guest→server cart merge failed (e.g. trailing-slash 500).
+  useEffect(() => {
+    if (!isAuthenticated || isCartLoading || !hasUnsyncedGuestLines || mergeRetryRef.current) {
+      return;
+    }
+    mergeRetryRef.current = true;
+    retryGuestCartMerge();
+  }, [isAuthenticated, isCartLoading, hasUnsyncedGuestLines, retryGuestCartMerge]);
 
   // Resume deposit step after refresh (order create already cleared the cart).
   useEffect(() => {
@@ -203,7 +227,7 @@ export default function CheckoutPage() {
     setError('');
 
     if (!isAuthenticated) {
-      setError('Please sign in or create an account to place and track your order.');
+      router.replace(`/signin?next=${encodeURIComponent('/checkout')}`);
       return;
     }
 
@@ -232,10 +256,13 @@ export default function CheckoutPage() {
         notes: notes ? `${notes} (Contact: ${email})` : `Contact: ${email}`,
         discount_code: discountCode.trim() || undefined,
       });
+      // Backend already deleted cart lines — mirror immediately so the bag is empty
+      // while we keep `snapshot` for the deposit step UI.
+      emptyCartAfterCheckout();
       setCreatedOrder(order);
       setOrderSnapshot(snapshot);
       writePendingCheckout({ orderId: order.id, snapshot });
-      void queryClient.invalidateQueries({ queryKey: ['cart'] });
+      void queryClient.invalidateQueries({ queryKey: ['orders'] });
       setStep(2);
     } catch (err) {
       setError(normalizeError(err));
@@ -295,10 +322,10 @@ export default function CheckoutPage() {
 
       await api.upload<ApiPaymentProof>(`/orders/${createdOrder.id}/payment-proofs/`, formData);
 
-      // Order create already emptied the bag for this checkout — do not clearCart here
-      // or items added while waiting on deposit proof get wiped.
+      // Cart was emptied at order create. Do not clear again — items added while
+      // waiting on deposit proof must stay in the bag.
       writePendingCheckout(null);
-      void queryClient.invalidateQueries({ queryKey: ['cart'] });
+      void queryClient.invalidateQueries({ queryKey: ['orders'] });
       setStep(3);
     } catch (err) {
       setError(normalizeError(err));
@@ -307,24 +334,43 @@ export default function CheckoutPage() {
     }
   };
 
-  if ((authLoading || isCartLoading || restoring) && step === 1 && !createdOrder) {
+  if (
+    (authLoading || !isAuthenticated || isCartLoading || restoring) &&
+    step === 1 &&
+    !createdOrder
+  ) {
+    const signingIn = !authLoading && !isAuthenticated;
     return (
-      <main className="min-h-[70vh] flex flex-col items-center justify-center text-center space-y-4 px-4 select-none">
+      <main className="min-h-[70vh] flex flex-col items-center justify-center text-center space-y-4 px-4">
         <h1 className="font-serif text-3xl sm:text-4xl text-[#2C302E]">
-          {authLoading || restoring ? 'Restoring checkout…' : 'Loading cart…'}
+          {signingIn
+            ? 'Sign in to continue'
+            : authLoading || restoring
+              ? 'Restoring checkout…'
+              : 'Loading cart…'}
         </h1>
         <p className="text-sm text-[#2C302E]/60 max-w-sm">
-          {authLoading || restoring
-            ? 'Looking for an open deposit step from this session.'
-            : 'Pulling your bag from the studio.'}
+          {signingIn
+            ? 'You need an account to place an order. Taking you to sign in — your cart stays intact.'
+            : authLoading || restoring
+              ? 'Looking for an open deposit step from this session.'
+              : 'Pulling your bag from the studio.'}
         </p>
+        {signingIn && (
+          <Link
+            href={`/signin?next=${encodeURIComponent('/checkout')}`}
+            className="mt-2 bg-[#2C302E] text-white px-8 py-3.5 rounded-full font-serif text-xs uppercase tracking-widest hover:bg-[#B85D43] transition-colors"
+          >
+            Sign in or create account
+          </Link>
+        )}
       </main>
     );
   }
 
   if (!authLoading && !restoring && cartItems.length === 0 && step === 1 && !createdOrder) {
     return (
-      <main className="min-h-[70vh] flex flex-col items-center justify-center text-center space-y-4 px-4 select-none">
+      <main className="min-h-[70vh] flex flex-col items-center justify-center text-center space-y-4 px-4">
         <h1 className="font-serif text-3xl sm:text-4xl text-[#2C302E]">Your Cart is Empty</h1>
         <p className="text-sm text-[#2C302E]/60 max-w-sm">
           Select handcrafted items from our collection before proceeding to checkout.
@@ -340,7 +386,7 @@ export default function CheckoutPage() {
   }
 
   return (
-    <main className="min-h-screen py-24 px-4 sm:px-6 max-w-6xl mx-auto flex flex-col lg:flex-row gap-12 select-none">
+    <main className="min-h-screen py-24 px-4 sm:px-6 max-w-6xl mx-auto flex flex-col lg:flex-row gap-12">
       {/* Left Column: Form Flow */}
       <div className="flex-1 space-y-8">
         {/* Progress Tracker */}
@@ -630,7 +676,7 @@ export default function CheckoutPage() {
 
           <div className="space-y-6 mb-8 max-h-80 overflow-y-auto pr-1">
             {summaryItems.map((item) => (
-              <div key={item.product.id} className="flex gap-4">
+              <div key={`${item.product.id}::${item.size || ''}`} className="flex gap-4">
                 <div className="relative w-16 h-20 bg-[#EFEBE4] rounded-md overflow-hidden shrink-0">
                   <Image
                     src={item.product.image}
@@ -643,7 +689,10 @@ export default function CheckoutPage() {
                   <h4 className="font-serif text-[#2C302E] leading-tight mb-1">
                     {item.product.name}
                   </h4>
-                  <p className="text-xs text-[#2C302E]/60 font-mono mb-1">QTY: {item.quantity}</p>
+                  <p className="text-xs text-[#2C302E]/60 font-mono mb-1">
+                    QTY: {item.quantity}
+                    {item.size ? ` · Size ${item.size}` : ''}
+                  </p>
                   <p
                     className={`text-[10px] uppercase tracking-widest font-bold mb-2 ${
                       isInStock(item.product) ? 'text-[#52796F]' : 'text-[#B85D43]'

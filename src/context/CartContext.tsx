@@ -11,9 +11,34 @@ import React, {
 } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, normalizeError } from '@/lib/api';
+import { productUsesSizes } from '@/lib/clothing';
 import { useAuth } from '@/context/AuthContext';
 import { ApiCart, ApiCartItem } from '@/types/orders';
 import { Product } from '@/types';
+
+/**
+ * Cart ownership rules
+ * --------------------
+ * Guest (signed out):
+ *   - Source of truth = localStorage (GUEST_CART_KEY).
+ *   - Survives refresh until sign-in merge or explicit clear.
+ *
+ * Signed in:
+ *   - Source of truth = server cart (/orders/cart/).
+ *   - On sign-in, guest lines merge into the server cart once, then local is cleared.
+ *   - Leftover local lines only stay if merge failed (unsynced); they block checkout.
+ *
+ * After placing an order:
+ *   - Backend deletes cart lines. Client must empty immediately (cache + guest storage)
+ *     so the bag badge/drawer don't keep showing ordered items.
+ *   - Checkout keeps a separate order snapshot for the deposit step — not the live cart.
+ *   - Items added during deposit wait belong in the live cart and must not be wiped
+ *     when payment proof is submitted.
+ *
+ * Logout:
+ *   - Drop any in-memory/local leftovers. Next session as guest starts empty;
+ *     signing back in loads that user's server cart.
+ */
 
 const PRODUCT_IMAGE_FALLBACK =
   'https://images.unsplash.com/photo-1620799140408-edc6dcb6d633?auto=format&fit=crop&w=1200&q=80';
@@ -22,6 +47,16 @@ export interface LocalCartItem {
   product: Product;
   quantity: number;
   apiItemId?: number;
+  /** Empty when product has no size variants. */
+  size?: string;
+}
+
+export function cartLineKey(productId: string, size?: string): string {
+  return `${productId}::${size || ''}`;
+}
+
+export function productRequiresSize(product: Product): boolean {
+  return productUsesSizes(product);
 }
 
 interface CartContextValue {
@@ -36,17 +71,29 @@ interface CartContextValue {
   setIsCartOpen: (open: boolean) => void;
   openCart: () => void;
   closeCart: () => void;
-  addToCart: (product: Product, quantity?: number) => Promise<void>;
-  updateQuantity: (productId: string, delta: number) => Promise<void>;
-  removeItem: (productId: string) => Promise<void>;
+  addToCart: (product: Product, quantity?: number, size?: string) => Promise<void>;
+  updateQuantity: (productId: string, delta: number, size?: string) => Promise<void>;
+  removeItem: (productId: string, size?: string) => Promise<void>;
   clearCart: () => Promise<void>;
+  /** Call after order create — server already wiped lines; mirror that locally. */
+  emptyCartAfterCheckout: () => void;
   lastError: string;
   clearLastError: () => void;
+  retryGuestCartMerge: () => void;
 }
 
 const CartContext = createContext<CartContextValue | null>(null);
 
 const GUEST_CART_KEY = 'kaku_guest_cart_v1';
+
+function emptyApiCart(id = 0): ApiCart {
+  return {
+    id,
+    items: [],
+    total_price: '0.00',
+    item_count: 0,
+  };
+}
 
 function readGuestCart(): LocalCartItem[] {
   if (typeof window === 'undefined') return [];
@@ -86,9 +133,11 @@ function productApiId(product: Product): number | null {
 
 function mapServerItem(item: ApiCartItem): LocalCartItem {
   const unit = parseFloat(item.unit_price);
+  const size = item.size || '';
   return {
     apiItemId: item.id,
     quantity: item.quantity,
+    size: size || undefined,
     product: {
       id: item.product_slug || String(item.product),
       apiId: item.product,
@@ -110,14 +159,17 @@ function mapServerItem(item: ApiCartItem): LocalCartItem {
   };
 }
 
+function lineKey(item: LocalCartItem): string {
+  return cartLineKey(String(item.product.apiId ?? item.product.id), item.size);
+}
+
 function unionCart(serverItems: LocalCartItem[], localItems: LocalCartItem[]): LocalCartItem[] {
   const byKey = new Map<string, LocalCartItem>();
   for (const item of serverItems) {
-    const key = String(item.product.apiId ?? item.product.id);
-    byKey.set(key, item);
+    byKey.set(lineKey(item), item);
   }
   for (const item of localItems) {
-    const key = String(item.product.apiId ?? item.product.id);
+    const key = lineKey(item);
     const existing = byKey.get(key);
     if (!existing) {
       byKey.set(key, item);
@@ -131,6 +183,18 @@ function unionCart(serverItems: LocalCartItem[], localItems: LocalCartItem[]): L
   return Array.from(byKey.values());
 }
 
+function extractCart(payload: unknown): ApiCart | null {
+  if (!payload || typeof payload !== 'object') return null;
+  if ('cart' in payload && (payload as { cart?: ApiCart }).cart) {
+    const cart = (payload as { cart: ApiCart }).cart;
+    if (Array.isArray(cart.items)) return cart;
+  }
+  if (Array.isArray((payload as ApiCart).items)) {
+    return payload as ApiCart;
+  }
+  return null;
+}
+
 export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const queryClient = useQueryClient();
   const [isCartOpen, setIsCartOpen] = useState(false);
@@ -138,6 +202,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [guestHydrated, setGuestHydrated] = useState(false);
   const [lastError, setLastError] = useState('');
   const [mergePending, setMergePending] = useState(false);
+  const [mergeEpoch, setMergeEpoch] = useState(0);
   const mergingRef = useRef(false);
   const mergeAttemptedRef = useRef(false);
   const prevUserIdRef = useRef<string | number | null | undefined>(undefined);
@@ -160,6 +225,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     data: serverCart,
     isLoading: cartQueryLoading,
     isFetching: cartQueryFetching,
+    isFetched: cartQueryFetched,
   } = useQuery<ApiCart>({
     queryKey: ['cart', userId],
     queryFn: () => api.get<ApiCart>('/orders/cart/'),
@@ -167,27 +233,60 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     staleTime: 10 * 1000,
   });
 
-  // Clear cart cache when user identity changes (login/logout/impersonation).
+  // Identity change (login / logout / impersonation).
   useEffect(() => {
     if (prevUserIdRef.current === undefined) {
       prevUserIdRef.current = userId;
       return;
     }
     if (prevUserIdRef.current === userId) return;
+    const previous = prevUserIdRef.current;
     prevUserIdRef.current = userId;
     mergeAttemptedRef.current = false;
     mergingRef.current = false;
     setMergePending(false);
     setLastError('');
     queryClient.removeQueries({ queryKey: ['cart'] });
+
+    // Logout / end impersonation as that user: start guest bag empty.
+    // Do not carry server lines into guest localStorage.
     if (!userId) {
+      setLocalItems([]);
+      writeGuestCart([]);
+      return;
+    }
+
+    // Login: keep existing guest localItems so merge can push them.
+    // Switching between two signed-in identities: drop prior guest leftovers.
+    if (previous != null) {
       setLocalItems([]);
       writeGuestCart([]);
     }
   }, [userId, queryClient]);
 
+  const applyCartPayload = useCallback(
+    (payload: unknown) => {
+      const cart = extractCart(payload);
+      if (cart) {
+        queryClient.setQueryData<ApiCart>(['cart', userId], cart);
+        return;
+      }
+      void queryClient.invalidateQueries({ queryKey: ['cart'] });
+    },
+    [queryClient, userId]
+  );
+
+  const emptyCartAfterCheckout = useCallback(() => {
+    setLocalItems([]);
+    writeGuestCart([]);
+    setLastError('');
+    const prev = queryClient.getQueryData<ApiCart>(['cart', userId]);
+    queryClient.setQueryData<ApiCart>(['cart', userId], emptyApiCart(prev?.id ?? 0));
+  }, [queryClient, userId]);
+
   const isCartLoading =
-    (hasAuth && (cartQueryLoading || (cartQueryFetching && !serverCart) || mergePending)) ||
+    (hasAuth &&
+      (cartQueryLoading || mergePending || (cartQueryFetching && !cartQueryFetched))) ||
     (!hasAuth && !guestHydrated);
 
   const hasUnsyncedGuestLines = hasAuth && localItems.length > 0;
@@ -200,17 +299,20 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
         ? serverCart.items.map(mapServerItem)
         : [];
 
-    // Keep failed guest lines visible after sign-in (not only while lastError is set).
-    if (isCartLoading || mergePending || localItems.length > 0) {
+    // While merging or when merge left orphans, show server ∪ local.
+    if (mergePending || localItems.length > 0) {
       return unionCart(serverItems, localItems);
     }
 
+    // Signed-in steady state: server only (including empty after checkout).
     if (serverCart && Array.isArray(serverCart.items)) {
       return serverItems;
     }
 
-    return localItems;
-  }, [hasAuth, serverCart, localItems, isCartLoading, mergePending]);
+    // Still loading first cart fetch — avoid flashing an empty bag over guest lines
+    // that are about to merge (local already handled above when length > 0).
+    return serverItems;
+  }, [hasAuth, serverCart, localItems, mergePending]);
 
   const itemCount = useMemo(
     () => cartItems.reduce((acc, item) => acc + item.quantity, 0),
@@ -225,13 +327,14 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const depositRequired = useMemo(() => totalPrice * 0.5, [totalPrice]);
 
   const addMutation = useMutation({
-    mutationFn: (vars: { productId: number; quantity: number }) =>
+    mutationFn: (vars: { productId: number; quantity: number; size?: string }) =>
       api.post('/orders/cart/items/', {
         product_id: vars.productId,
         quantity: vars.quantity,
+        size: vars.size || '',
       }),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['cart'] });
+    onSuccess: (data) => {
+      applyCartPayload(data);
     },
   });
 
@@ -240,15 +343,15 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       api.patch(`/orders/cart/items/${vars.itemId}/`, {
         quantity: vars.quantity,
       }),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['cart'] });
+    onSuccess: (data) => {
+      applyCartPayload(data);
     },
   });
 
   const deleteMutation = useMutation({
     mutationFn: (itemId: number) => api.delete(`/orders/cart/items/${itemId}/`),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['cart'] });
+    onSuccess: (data) => {
+      applyCartPayload(data);
     },
   });
 
@@ -270,6 +373,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     void (async () => {
       const failed: LocalCartItem[] = [];
       let lastMergeError = '';
+      let lastCart: ApiCart | null = null;
       try {
         for (const line of toMerge) {
           const pid = productApiId(line.product);
@@ -278,10 +382,12 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
             continue;
           }
           try {
-            await api.post('/orders/cart/items/', {
+            const res = await api.post('/orders/cart/items/', {
               product_id: pid,
               quantity: line.quantity,
+              size: line.size || '',
             });
+            lastCart = extractCart(res) ?? lastCart;
           } catch (err) {
             failed.push(line);
             lastMergeError = normalizeError(err);
@@ -289,6 +395,11 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
         setLocalItems(failed);
         writeGuestCart(failed);
+        if (lastCart) {
+          queryClient.setQueryData<ApiCart>(['cart', userId], lastCart);
+        } else {
+          await queryClient.invalidateQueries({ queryKey: ['cart'] });
+        }
         if (!failed.length) {
           setLastError('');
         } else {
@@ -297,7 +408,6 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
               'Some bag items could not sync after sign-in. Please re-add them from the shop.'
           );
         }
-        await queryClient.invalidateQueries({ queryKey: ['cart'] });
       } catch (err) {
         setLastError(normalizeError(err));
       } finally {
@@ -305,25 +415,46 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setMergePending(false);
       }
     })();
-  }, [guestHydrated, hasAuth, localItems, queryClient]);
+  }, [guestHydrated, hasAuth, localItems, queryClient, mergeEpoch, userId]);
+
+  const retryGuestCartMerge = useCallback(() => {
+    if (!hasAuth || localItems.length === 0 || mergingRef.current) return;
+    mergeAttemptedRef.current = false;
+    setMergeEpoch((n) => n + 1);
+  }, [hasAuth, localItems.length]);
 
   const addToCart = useCallback(
-    async (product: Product, quantity = 1) => {
-      if (mergePending) return;
+    async (product: Product, quantity = 1, size?: string) => {
       setLastError('');
+      const normalizedSize = (size || '').trim();
+      if (productRequiresSize(product) && !normalizedSize) {
+        setLastError('Please select a size before adding to your bag.');
+        return;
+      }
       const numId = productApiId(product);
       try {
         if (hasAuth && numId != null) {
-          await addMutation.mutateAsync({ productId: numId, quantity });
+          await addMutation.mutateAsync({
+            productId: numId,
+            quantity,
+            size: normalizedSize,
+          });
         } else {
+          // Guest, or signed-in product without a numeric API id (demo fallback).
           setLocalItems((prev) => {
-            const idx = prev.findIndex((i) => i.product.id === product.id);
+            const key = cartLineKey(product.id, normalizedSize);
+            const idx = prev.findIndex(
+              (i) => cartLineKey(i.product.id, i.size) === key
+            );
             if (idx >= 0) {
               const next = [...prev];
               next[idx] = { ...next[idx], quantity: next[idx].quantity + quantity };
               return next;
             }
-            return [...prev, { product, quantity }];
+            return [
+              ...prev,
+              { product, quantity, size: normalizedSize || undefined },
+            ];
           });
         }
         setIsCartOpen(true);
@@ -331,13 +462,15 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setLastError(normalizeError(err));
       }
     },
-    [hasAuth, addMutation, mergePending]
+    [hasAuth, addMutation]
   );
 
   const updateQuantity = useCallback(
-    async (productId: string, delta: number) => {
-      if (mergePending) return;
-      const item = cartItems.find((i) => i.product.id === productId);
+    async (productId: string, delta: number, size?: string) => {
+      const key = cartLineKey(productId, size);
+      const item = cartItems.find(
+        (i) => cartLineKey(i.product.id, i.size) === key
+      );
       if (!item) return;
       setLastError('');
 
@@ -347,49 +480,57 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
           if (hasAuth && item.apiItemId) {
             await deleteMutation.mutateAsync(item.apiItemId);
           } else {
-            setLocalItems((prev) => prev.filter((i) => i.product.id !== productId));
+            setLocalItems((prev) =>
+              prev.filter((i) => cartLineKey(i.product.id, i.size) !== key)
+            );
           }
         } else if (hasAuth && item.apiItemId) {
           await updateMutation.mutateAsync({ itemId: item.apiItemId, quantity: newQty });
         } else {
           setLocalItems((prev) =>
-            prev.map((i) => (i.product.id === productId ? { ...i, quantity: newQty } : i))
+            prev.map((i) =>
+              cartLineKey(i.product.id, i.size) === key ? { ...i, quantity: newQty } : i
+            )
           );
         }
       } catch (err) {
         setLastError(normalizeError(err));
       }
     },
-    [cartItems, hasAuth, deleteMutation, updateMutation, mergePending]
+    [cartItems, hasAuth, deleteMutation, updateMutation]
   );
 
   const removeItem = useCallback(
-    async (productId: string) => {
-      if (mergePending) return;
-      const item = cartItems.find((i) => i.product.id === productId);
+    async (productId: string, size?: string) => {
+      const key = cartLineKey(productId, size);
+      const item = cartItems.find(
+        (i) => cartLineKey(i.product.id, i.size) === key
+      );
       if (!item) return;
       setLastError('');
       try {
         if (hasAuth && item.apiItemId) {
           await deleteMutation.mutateAsync(item.apiItemId);
-        } else if (hasAuth && !item.apiItemId) {
-          setLocalItems((prev) => prev.filter((i) => i.product.id !== productId));
         } else {
-          setLocalItems((prev) => prev.filter((i) => i.product.id !== productId));
+          setLocalItems((prev) =>
+            prev.filter((i) => cartLineKey(i.product.id, i.size) !== key)
+          );
         }
       } catch (err) {
         setLastError(normalizeError(err));
       }
     },
-    [cartItems, hasAuth, deleteMutation, mergePending]
+    [cartItems, hasAuth, deleteMutation]
   );
 
   const clearCart = useCallback(async () => {
     setLocalItems([]);
     writeGuestCart([]);
+    setLastError('');
     if (hasAuth) {
       const cart = queryClient.getQueryData<ApiCart>(['cart', userId]) || serverCart;
       const items = cart?.items || [];
+      queryClient.setQueryData<ApiCart>(['cart', userId], emptyApiCart(cart?.id ?? 0));
       await Promise.all(
         items.map((item) =>
           api.delete(`/orders/cart/items/${item.id}/`).catch(() => undefined)
@@ -419,8 +560,10 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       updateQuantity,
       removeItem,
       clearCart,
+      emptyCartAfterCheckout,
       lastError,
       clearLastError,
+      retryGuestCartMerge,
     }),
     [
       cartItems,
@@ -436,8 +579,10 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       updateQuantity,
       removeItem,
       clearCart,
+      emptyCartAfterCheckout,
       lastError,
       clearLastError,
+      retryGuestCartMerge,
     ]
   );
 

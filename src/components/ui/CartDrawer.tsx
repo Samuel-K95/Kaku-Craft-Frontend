@@ -12,21 +12,25 @@ import {
   isInStock,
 } from '@/lib/stock';
 import { formatEtb } from '@/lib/money';
+import { useAuth } from '@/context/AuthContext';
 
 interface CartItem {
   product: Product;
   quantity: number;
+  size?: string;
 }
 
 interface CartDrawerProps {
   isOpen: boolean;
   onClose: () => void;
   items: CartItem[];
-  onUpdateQuantity: (productId: string, delta: number) => void;
-  onRemove: (productId: string) => void;
+  onUpdateQuantity: (productId: string, delta: number, size?: string) => void;
+  onRemove: (productId: string, size?: string) => void;
   error?: string;
   onDismissError?: () => void;
 }
+
+const CHECKOUT_NEXT = `/signin?next=${encodeURIComponent('/checkout')}`;
 
 export const CartDrawer: React.FC<CartDrawerProps> = ({
   isOpen,
@@ -37,9 +41,12 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   error,
   onDismissError,
 }) => {
+  const { isAuthenticated, isLoading: authLoading } = useAuth();
   const subtotal = items.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
   // The signature Kaku Craft 50% deposit rule
   const depositRequired = subtotal * 0.5;
+  const needsSignIn = !authLoading && !isAuthenticated;
+  const checkoutHref = needsSignIn ? CHECKOUT_NEXT : '/checkout';
 
   return (
     <>
@@ -92,7 +99,10 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
             </div>
           ) : (
             items.map((item) => (
-              <div key={item.product.id} className="flex gap-4 group">
+              <div
+                key={`${item.product.id}::${item.size || ''}`}
+                className="flex gap-4 group"
+              >
                 <div className="relative w-24 h-32 bg-[#EFEBE4] rounded-lg overflow-hidden shrink-0">
                   <Image 
                     src={item.product.image} 
@@ -108,7 +118,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                         {item.product.name}
                       </h3>
                       <button 
-                        onClick={() => onRemove(item.product.id)}
+                        onClick={() => onRemove(item.product.id, item.size)}
                         className="text-[#2C302E]/40 hover:text-[#B85D43] transition-colors mt-1"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -116,6 +126,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                     </div>
                     <p className="text-xs text-[#2C302E]/60 mt-1 uppercase tracking-wider font-mono">
                       {item.product.category}
+                      {item.size ? ` · Size ${item.size}` : ''}
                     </p>
                     <p
                       className={`text-[10px] uppercase tracking-widest font-bold mt-2 ${
@@ -129,7 +140,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   <div className="flex items-center justify-between mt-4">
                     <div className="flex items-center border border-[#EFEBE4] rounded-full bg-white">
                       <button 
-                        onClick={() => onUpdateQuantity(item.product.id, -1)}
+                        onClick={() => onUpdateQuantity(item.product.id, -1, item.size)}
                         className="p-2 text-[#2C302E]/60 hover:text-[#2C302E]"
                       >
                         <Minus className="w-3 h-3" />
@@ -138,7 +149,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                         {item.quantity}
                       </span>
                       <button 
-                        onClick={() => onUpdateQuantity(item.product.id, 1)}
+                        onClick={() => onUpdateQuantity(item.product.id, 1, item.size)}
                         className="p-2 text-[#2C302E]/60 hover:text-[#2C302E]"
                       >
                         <Plus className="w-3 h-3" />
@@ -171,12 +182,21 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
               </p>
             </div>
 
-            <Link 
-              href="/checkout"
+            {needsSignIn && (
+              <p className="text-[11px] text-[#2C302E]/70 font-medium leading-relaxed text-center">
+                Sign in or create an account to checkout. Your bag stays with you and we&apos;ll bring
+                you back here afterward.
+              </p>
+            )}
+
+            <Link
+              href={checkoutHref}
               onClick={onClose}
               className="w-full flex items-center justify-between bg-[#2C302E] text-white px-6 py-4 rounded-full hover:bg-[#1a1c1b] transition-colors group shadow-md"
             >
-              <span className="font-bold text-sm tracking-widest uppercase">Go to Checkout</span>
+              <span className="font-bold text-sm tracking-widest uppercase">
+                {needsSignIn ? 'Sign in to Checkout' : 'Go to Checkout'}
+              </span>
               <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
             </Link>
           </div>

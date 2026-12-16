@@ -39,6 +39,7 @@ export interface ApiProduct {
   status: 'draft' | 'active' | 'out_of_stock' | 'archived';
   is_active: boolean;
   sold_count: number;
+  colors: string[];
   social_links: Record<string, string>;
   images: ApiProductImage[];
   size_variants: ApiProductSizeVariant[];

@@ -4,6 +4,7 @@ export interface ApiCartItem {
   product_name: string;
   product_slug: string;
   product_image?: string;
+  size?: string;
   stock_quantity?: number;
   production_days?: number;
   quantity: number;
@@ -23,6 +24,7 @@ export interface ApiOrderItem {
   id: number;
   product: number;
   product_name: string;
+  size?: string;
   unit_price: string;
   quantity: number;
   line_total: string;

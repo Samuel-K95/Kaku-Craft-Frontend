@@ -27,7 +27,9 @@ export function mapApiProductToUiProduct(p: ApiProduct): Product {
     description: p.description || '',
     yarnType: '',
     handcraftedHours: Math.max(4, Math.round((p.production_days || 14) * 0.8)),
-    colorway: [],
+    colorway: Array.isArray(p.colors)
+      ? p.colors.filter((c): c is string => typeof c === 'string' && c.trim().length > 0)
+      : [],
     dimensions: p.size || undefined,
     stock: typeof p.stock_quantity === 'number' ? p.stock_quantity : 0,
     productionDays: typeof p.production_days === 'number' ? p.production_days : 14,

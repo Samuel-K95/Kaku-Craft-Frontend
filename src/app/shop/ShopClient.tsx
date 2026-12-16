@@ -42,8 +42,8 @@ export default function ShopClient({
     return undefined;
   }, [categoriesData]);
 
-  const handleAddToCart = (product: Product) => {
-    void addToCart(product, 1);
+  const handleAddToCart = (product: Product, size?: string) => {
+    void addToCart(product, 1, size);
   };
 
   return (

@@ -25,8 +25,8 @@ export const LandingView: React.FC<LandingViewProps> = ({
 }) => {
   const { addToCart, openCart } = useCart();
 
-  const handleAddToCart = async (product: Product) => {
-    await addToCart(product, 1);
+  const handleAddToCart = async (product: Product, size?: string) => {
+    await addToCart(product, 1, size);
     openCart();
   };
 

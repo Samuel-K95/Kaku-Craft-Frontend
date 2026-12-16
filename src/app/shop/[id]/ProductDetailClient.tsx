@@ -1,16 +1,17 @@
 'use client';
 
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { ProductCard } from '@/components/ui/ProductCard';
-import { Product } from '@/types';
-import { useCart } from '@/context/CartContext';
+import { Product, ProductSize } from '@/types';
+import { productRequiresSize, useCart } from '@/context/CartContext';
+import { getProductSizeVariants } from '@/lib/clothing';
 import { ArrowLeft, Clock, Ruler, Scale, Scissors, ShoppingBag, Star, PlayCircle, CheckCircle2 } from 'lucide-react';
 import {
-  availabilityLabel,
-  cartCtaLabel,
   deliveryLabel,
+  IN_STOCK_MAX_DAYS,
+  IN_STOCK_MIN_DAYS,
   isInStock,
 } from '@/lib/stock';
 import { formatEtb } from '@/lib/money';
@@ -24,11 +25,57 @@ interface ProductDetailClientProps {
 
 export default function ProductDetailClient({ product, relatedProducts }: ProductDetailClientProps) {
   const router = useRouter();
-  const { addToCart } = useCart();
+  const { addToCart, lastError } = useCart();
+  const needsSize = productRequiresSize(product);
+  const sizeOptions = useMemo(() => getProductSizeVariants(product), [product]);
+  const [selectedSize, setSelectedSize] = useState<ProductSize | null>(null);
 
-  const handleAddToCart = (p: Product) => {
-    void addToCart(p, 1);
+  const selectedVariant = useMemo(
+    () => sizeOptions.find((v) => v.size === selectedSize) ?? null,
+    [sizeOptions, selectedSize]
+  );
+
+  // Clothing: stock/availability follows the selected size. Other items use product stock.
+  const sizeStockReady = !needsSize || Boolean(selectedVariant);
+  const variantInStock = needsSize
+    ? Boolean(selectedVariant && selectedVariant.stock > 0)
+    : isInStock(product);
+  const availabilityTitle = !sizeStockReady
+    ? 'Select a size'
+    : variantInStock
+      ? needsSize && selectedVariant
+        ? `In Stock · ${selectedVariant.stock} left in ${selectedVariant.size}`
+        : 'In Stock'
+      : needsSize && selectedSize
+        ? `Pre-Order · ${selectedSize} unavailable now`
+        : 'Pre-Order';
+  const deliveryText = !sizeStockReady
+    ? 'Choose a size to see stock and delivery time'
+    : variantInStock
+      ? `Ready in ${IN_STOCK_MIN_DAYS}–${IN_STOCK_MAX_DAYS} days`
+      : `Made in about ${product.productionDays} days`;
+  const availabilityBody = !sizeStockReady
+    ? 'Stock is tracked per size. Pick Medium, Large, XL, or XXL to see what’s available.'
+    : variantInStock
+      ? needsSize
+        ? `Size ${selectedSize} is ready. After your 50% deposit is verified, we can deliver in 1–2 days. Pay the rest on delivery.`
+        : 'This item is ready. After your 50% deposit is verified, we can deliver in 1–2 days. Pay the rest on delivery.'
+      : needsSize
+        ? `Size ${selectedSize} is out of stock. You can pre-order it. After your 50% deposit is verified, making takes about ${product.productionDays} days. Pay the rest on delivery.`
+        : `This item is out of stock. You can pre-order it. After your 50% deposit is verified, making takes about ${product.productionDays} days. Pay the rest on delivery.`;
+  const ctaLabel =
+    needsSize && !selectedSize
+      ? 'Select a size'
+      : variantInStock
+        ? 'Add to Cart'
+        : 'Pre-Order';
+
+  const handleAddToCart = () => {
+    if (needsSize && !selectedSize) return;
+    void addToCart(product, 1, selectedSize || undefined);
   };
+
+  const canAdd = !needsSize || Boolean(selectedSize);
 
   return (
     <main className="relative py-10 sm:py-16 md:py-24 px-4 md:px-12 bg-transparent text-[#2C302E] min-h-screen overflow-x-hidden">
@@ -108,51 +155,116 @@ export default function ProductDetailClient({ product, relatedProducts }: Produc
               </p>
             </div>
 
-            {/* Colors */}
-            <div className="space-y-4">
-              <h3 className="text-xs uppercase font-bold tracking-[0.2em] text-[#2C302E]/60">Available Colors</h3>
-              <div className="flex items-center space-x-3">
-                {product.colorway.map((hex, i) => (
-                  <button 
-                    key={i} 
-                    className="w-8 h-8 rounded-full border border-black/10 hover:scale-110 transition-transform shadow-sm focus:ring-2 focus:ring-offset-2 focus:ring-[#D4A373] outline-none"
-                    style={{ backgroundColor: hex }}
-                    aria-label={`Select color ${hex}`}
-                  />
-                ))}
+            {/* Size — clothing only; stock is per size */}
+            {needsSize && (
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-3">
+                  <h3 className="text-xs uppercase font-bold tracking-[0.2em] text-[#2C302E]/60">
+                    Select Size
+                  </h3>
+                  {selectedVariant && (
+                    <span
+                      className={`text-[10px] uppercase tracking-widest font-bold ${
+                        selectedVariant.stock > 0 ? 'text-[#52796F]' : 'text-[#B85D43]'
+                      }`}
+                    >
+                      {selectedVariant.stock > 0
+                        ? `${selectedVariant.stock} in stock`
+                        : 'Pre-order'}
+                    </span>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {sizeOptions.map((variant) => {
+                    const active = selectedSize === variant.size;
+                    const sizeReady = variant.stock > 0;
+                    return (
+                      <button
+                        key={variant.size}
+                        type="button"
+                        onClick={() => setSelectedSize(variant.size)}
+                        className={`min-w-[4.5rem] px-4 py-3 rounded-2xl text-xs font-bold uppercase tracking-widest border transition-colors ${
+                          active
+                            ? 'bg-[#2C302E] text-white border-[#2C302E]'
+                            : 'bg-[#FDFBF7] text-[#2C302E] border-[#EFEBE4] hover:border-[#D4A373]'
+                        }`}
+                      >
+                        <span className="block">{variant.size}</span>
+                        <span
+                          className={`mt-1 block text-[9px] tracking-[0.14em] font-bold ${
+                            active
+                              ? 'text-white/70'
+                              : sizeReady
+                                ? 'text-[#52796F]'
+                                : 'text-[#B85D43]/80'
+                          }`}
+                        >
+                          {sizeReady ? `${variant.stock} left` : 'Pre-order'}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
+            )}
 
-            {/* Availability */}
+            {/* Colors — only when admin added colors for this product */}
+            {product.colorway.length > 0 && (
+              <div className="space-y-4">
+                <h3 className="text-xs uppercase font-bold tracking-[0.2em] text-[#2C302E]/60">Available Colors</h3>
+                <div className="flex items-center space-x-3">
+                  {product.colorway.map((hex, i) => (
+                    <button
+                      key={`${hex}-${i}`}
+                      type="button"
+                      className="w-8 h-8 rounded-full border border-black/10 hover:scale-110 transition-transform shadow-sm focus:ring-2 focus:ring-offset-2 focus:ring-[#D4A373] outline-none"
+                      style={{ backgroundColor: hex }}
+                      aria-label={`Color ${hex}`}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Availability — size-specific when clothing */}
             <div
               className={`rounded-2xl border px-4 py-3 ${
-                isInStock(product)
-                  ? 'bg-[#52796F]/10 border-[#52796F]/20'
-                  : 'bg-[#B85D43]/10 border-[#B85D43]/20'
+                !sizeStockReady
+                  ? 'bg-[#EFEBE4]/80 border-[#2C302E]/10'
+                  : variantInStock
+                    ? 'bg-[#52796F]/10 border-[#52796F]/20'
+                    : 'bg-[#B85D43]/10 border-[#B85D43]/20'
               }`}
             >
               <p
                 className={`text-xs font-bold uppercase tracking-widest ${
-                  isInStock(product) ? 'text-[#52796F]' : 'text-[#B85D43]'
+                  !sizeStockReady
+                    ? 'text-[#2C302E]/60'
+                    : variantInStock
+                      ? 'text-[#52796F]'
+                      : 'text-[#B85D43]'
                 }`}
               >
-                {availabilityLabel(product)} · {deliveryLabel(product)}
+                {availabilityTitle} · {deliveryText}
               </p>
               <p className="text-[11px] font-medium text-[#2C302E]/70 mt-1">
-                {isInStock(product)
-                  ? 'This item is ready. After your 50% deposit is verified, we can deliver in 1–2 days. Pay the rest on delivery.'
-                  : `This item is out of stock. You can pre-order it. After your 50% deposit is verified, making takes about ${product.productionDays} days. Pay the rest on delivery.`}
+                {availabilityBody}
               </p>
             </div>
 
             {/* Add to Cart */}
             <div className="space-y-4">
+              {lastError && (
+                <p className="text-xs font-medium text-[#B85D43]">{lastError}</p>
+              )}
               <button 
-                onClick={() => handleAddToCart(product)}
-                className="w-full bg-[#2C302E] text-white py-5 rounded-full font-bold text-xs uppercase tracking-widest hover:bg-[#1a1c1b] transition-colors flex items-center justify-center space-x-3 shadow-lg shadow-black/10"
+                type="button"
+                onClick={handleAddToCart}
+                disabled={!canAdd}
+                className="w-full bg-[#2C302E] text-white py-5 rounded-full font-bold text-xs uppercase tracking-widest hover:bg-[#1a1c1b] transition-colors flex items-center justify-center space-x-3 shadow-lg shadow-black/10 disabled:opacity-40 disabled:pointer-events-none"
               >
                 <ShoppingBag className="w-4 h-4" />
-                <span>{cartCtaLabel(product)}</span>
+                <span>{ctaLabel}</span>
               </button>
               
               <div className="flex items-center justify-center space-x-2 text-[10px] uppercase tracking-widest text-[#2C302E]/50 font-bold">
@@ -171,9 +283,19 @@ export default function ProductDetailClient({ product, relatedProducts }: Produc
               <div className="bg-[#EFEBE4]/50 p-4 rounded-2xl border border-white/50 backdrop-blur-sm">
                 <Clock className="w-4 h-4 text-[#D4A373] mb-2" />
                 <p className="text-[10px] uppercase tracking-widest font-bold text-[#2C302E]/50 mb-1">
-                  {isInStock(product) ? 'Delivery' : 'Make Time'}
+                  {!sizeStockReady
+                    ? 'Delivery'
+                    : variantInStock
+                      ? 'Delivery'
+                      : 'Make Time'}
                 </p>
-                <p className="text-xs font-bold text-[#2C302E]">{deliveryLabel(product)}</p>
+                <p className="text-xs font-bold text-[#2C302E]">
+                  {!sizeStockReady
+                    ? 'Select a size'
+                    : variantInStock
+                      ? `Ready in ${IN_STOCK_MIN_DAYS}–${IN_STOCK_MAX_DAYS} days`
+                      : deliveryLabel({ ...product, stock: 0 })}
+                </p>
               </div>
               {product.dimensions && (
                 <div className="bg-[#EFEBE4]/50 p-4 rounded-2xl border border-white/50 backdrop-blur-sm">
@@ -233,7 +355,9 @@ export default function ProductDetailClient({ product, relatedProducts }: Produc
                   key={p.id}
                   product={p}
                   index={idx}
-                  onAddToCart={handleAddToCart}
+                  onAddToCart={(selected, size) => {
+                    void addToCart(selected, 1, size);
+                  }}
                   onSelectProduct={(selected) => router.push(`/shop/${selected.id}`)}
                 />
               ))}

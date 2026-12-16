@@ -7,6 +7,7 @@ import React, { useEffect, useMemo, useState, useTransition } from 'react';
 import { ChevronLeft, ChevronRight, Search, SlidersHorizontal, X } from 'lucide-react';
 import { Product } from '@/types';
 import { ProductCard } from '@/components/ui/ProductCard';
+import { isClothingCategory } from '@/lib/clothing';
 import {
   AvailabilityFilter,
   isInStock,
@@ -22,7 +23,7 @@ interface ShopViewProps {
   categories?: { id: string; label: string }[];
   initialSearch?: string;
   initialCategory?: string;
-  onAddToCart: (product: Product) => void;
+  onAddToCart: (product: Product, size?: string) => void;
   onSelectProduct: (product: Product) => void;
 }
 
@@ -137,9 +138,10 @@ export const ShopView: React.FC<ShopViewProps> = ({
     if (availability === 'pre_order' && isInStock(p)) return false;
 
     if (selectedSize) {
+      // Size filter only applies to clothing; bags/dolls/etc. stay visible.
+      if (!isClothingCategory(p.category)) return true;
       const variants = p.sizeVariants || [];
       if (variants.length === 0) {
-        // No size data → exclude when a size filter is active.
         if (p.dimensions && p.dimensions.toLowerCase().includes(selectedSize.toLowerCase())) {
           // allow dimension string match
         } else {
