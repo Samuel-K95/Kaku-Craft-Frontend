@@ -183,14 +183,15 @@ export const InteractiveLineup: React.FC<InteractiveLineupProps> = ({
   const totalItems = displayProducts.length;
 
   const handleScroll = useCallback(() => {
-    if (useStaticLayout || !containerRef.current) return;
-    const rect = containerRef.current.getBoundingClientRect();
-    const windowHeight = window.innerHeight;
-    const triggerStart = windowHeight * 0.5;
-    const totalDistance = rect.height + triggerStart;
-    const currentDistance = triggerStart - rect.top;
-    if (totalDistance > 0) {
-      setTotalProgress(Math.min(Math.max(currentDistance / totalDistance, 0), 1));
+    const el = containerRef.current;
+    if (useStaticLayout || !el) return;
+    const rect = el.getBoundingClientRect();
+    // Map progress to the pinned range only: 0 = panel just stuck, 1 = about to unstick.
+    const sticky = el.firstElementChild as HTMLElement | null;
+    const stickyTop = sticky ? parseFloat(getComputedStyle(sticky).top) || 0 : 0;
+    const pinnedDistance = rect.height - (sticky?.offsetHeight ?? window.innerHeight);
+    if (pinnedDistance > 0) {
+      setTotalProgress(Math.min(Math.max((stickyTop - rect.top) / pinnedDistance, 0), 1));
     }
   }, [useStaticLayout]);
 
