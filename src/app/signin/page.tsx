@@ -26,6 +26,11 @@ function SignInForm() {
   const { login, isAuthenticated, isLoading: authLoading, user } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
+  const nextPath = safeNextPath(searchParams.get('next'));
+  const returningToCheckout = nextPath === '/checkout' || nextPath?.startsWith('/checkout?');
+  const registerHref = nextPath
+    ? `/register?next=${encodeURIComponent(nextPath)}`
+    : '/register';
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -118,7 +123,9 @@ function SignInForm() {
           Sign <span className="italic font-normal text-[#B85D43]">In.</span>
         </h1>
         <p className="text-sm font-medium text-[#2C302E]/60">
-          Access your orders, custom requests, and account.
+          {returningToCheckout
+            ? 'Sign in to place your order. Your cart is saved — we\'ll return you to checkout.'
+            : 'Access your orders, custom requests, and account.'}
         </p>
       </div>
 
@@ -173,7 +180,7 @@ function SignInForm() {
       <p className="mt-8 text-center text-xs font-medium text-[#2C302E]/60">
         Don&apos;t have an account?{' '}
         <Link
-          href="/register"
+          href={registerHref}
           className="text-[#B85D43] underline underline-offset-4 font-semibold hover:opacity-80"
         >
           Create one
