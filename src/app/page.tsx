@@ -1,20 +1,9 @@
-'use client';
-
 import React from 'react';
-import { useRouter } from 'next/navigation';
-import { LandingView } from '@/components/views/LandingView';
-import { useProductsQuery } from '@/lib/products';
+import { getLiveProducts } from '@/lib/products';
+import HomeClient from './HomeClient';
 
-export default function KakuCraftApp() {
-  const router = useRouter();
-  const { data: products = [] } = useProductsQuery();
-
-  return (
-    <LandingView
-      products={products}
-      onExploreClick={() => router.push('/shop')}
-      onSelectProduct={(p) => router.push(`/shop/${p.id}`)}
-      onBespokeClick={() => router.push('/contact')}
-    />
-  );
+/** SSR catalog so the landing page isn’t empty while the client BFF warms up. */
+export default async function HomePage() {
+  const initialProducts = await getLiveProducts();
+  return <HomeClient initialProducts={initialProducts} />;
 }
