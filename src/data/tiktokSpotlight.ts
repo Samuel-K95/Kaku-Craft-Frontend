@@ -31,6 +31,19 @@ export const TIKTOK_SPOTLIGHT_CLIPS: TikTokSpotlightClip[] = [
   },
 ];
 
-export function tiktokEmbedSrc(videoId: string): string {
-  return `https://www.tiktok.com/embed/v2/${videoId}`;
+/** Official TikTok player (not legacy embed/v2 — that often only shows “Watch on TikTok”). */
+export function tiktokEmbedSrc(
+  videoId: string,
+  opts?: { autoplay?: boolean }
+): string {
+  const params = new URLSearchParams({
+    // Browsers block audible autoplay; force_muted makes autoplay reliable.
+    autoplay: opts?.autoplay === false ? '0' : '1',
+    loop: '1',
+    force_muted: '1',
+    music_info: '0',
+    description: '0',
+    rel: '0',
+  });
+  return `https://www.tiktok.com/player/v1/${videoId}?${params.toString()}`;
 }

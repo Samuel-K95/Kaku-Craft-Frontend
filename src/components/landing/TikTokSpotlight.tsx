@@ -130,12 +130,12 @@ export const TikTokSpotlight: React.FC = () => {
               >
                 <div className="relative rounded-[28px] overflow-hidden border border-[#D4A373]/50 bg-[#FDFBF7] shadow-md">
                   <iframe
-                    src={tiktokEmbedSrc(clip.id)}
+                    src={tiktokEmbedSrc(clip.id, { autoplay: index === activeIndex })}
                     title={clip.title}
                     className="w-full h-[460px] bg-[#EFEBE4]"
-                    allow="encrypted-media; fullscreen; picture-in-picture"
+                    allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
                     allowFullScreen
-                    loading={index === 0 ? 'eager' : 'lazy'}
+                    loading={index === activeIndex ? 'eager' : 'lazy'}
                   />
                 </div>
                 <p className="mt-3 text-center text-[11px] font-mono uppercase tracking-[0.18em] text-[#2C302E]/55">
@@ -266,12 +266,13 @@ export const TikTokSpotlight: React.FC = () => {
                       <div className="pointer-events-none absolute inset-x-8 top-0 z-20 h-px bg-gradient-to-r from-transparent via-[#B85D43] to-transparent animate-spotlight-scan" />
                     )}
                     <iframe
-                      src={tiktokEmbedSrc(clip.id)}
+                      key={`${clip.id}-${isCenter ? 'play' : 'idle'}`}
+                      src={tiktokEmbedSrc(clip.id, { autoplay: isCenter })}
                       title={clip.title}
                       className="w-full h-[min(62vh,560px)] bg-[#EFEBE4]"
-                      allow="encrypted-media; fullscreen; picture-in-picture"
+                      allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
                       allowFullScreen
-                      loading={abs === 0 ? 'eager' : 'lazy'}
+                      loading={isCenter ? 'eager' : 'lazy'}
                     />
                   </div>
                   {isCenter && (
