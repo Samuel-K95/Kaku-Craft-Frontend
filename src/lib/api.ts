@@ -76,13 +76,14 @@ async function refreshSession(): Promise<boolean> {
         method: 'POST',
         credentials: 'include',
       });
-      if (!response.ok) {
+      // Only hard-logout when the server says the refresh token is dead.
+      // Network blips should not wipe a still-valid session.
+      if (response.status === 401 || response.status === 403) {
         clearStoredTokens();
         return false;
       }
-      return true;
+      return response.ok;
     } catch {
-      clearStoredTokens();
       return false;
     } finally {
       refreshPromise = null;
@@ -97,8 +98,21 @@ interface RequestConfig extends RequestInit {
 
 function toBffUrl(endpoint: string): string {
   if (endpoint.startsWith('http')) return endpoint;
-  const path = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
+  // Do NOT force a trailing slash here — Next.js trailingSlash:false 308-redirects
+  // `/api/backend/foo/` → `/api/backend/foo`. The BFF adds the Django slash upstream.
+  const path = endpoint.startsWith('/') ? endpoint.replace(/\/+$/, '') : `/${endpoint.replace(/\/+$/, '')}`;
   return `${BFF_BASE}${path}`;
+}
+
+async function readBody(response: Response): Promise<unknown> {
+  // Read once as text — calling json() then text() throws "body stream already read".
+  const text = await response.text();
+  if (!text) return null;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text;
+  }
 }
 
 async function request<T>(endpoint: string, config: RequestConfig = {}): Promise<T> {
@@ -129,20 +143,25 @@ async function request<T>(endpoint: string, config: RequestConfig = {}): Promise
   }
 
   if (!response.ok) {
-    let errBody: unknown;
-    try {
-      errBody = await response.json();
-    } catch {
-      errBody = await response.text();
-    }
-    throw new ApiError(response.statusText || 'Request failed', response.status, errBody);
+    const errBody = await readBody(response);
+    const detail =
+      errBody &&
+      typeof errBody === 'object' &&
+      'detail' in errBody &&
+      typeof (errBody as { detail: unknown }).detail === 'string'
+        ? (errBody as { detail: string }).detail
+        : typeof errBody === 'string' && errBody.startsWith('<!DOCTYPE')
+          ? `API route not found (${response.status}). Expected BFF path ${url}.`
+          : response.statusText || 'Request failed';
+    throw new ApiError(detail, response.status, errBody);
   }
 
   if (response.status === 204) {
     return {} as T;
   }
 
-  return response.json() as Promise<T>;
+  const data = await readBody(response);
+  return data as T;
 }
 
 export const api = {

@@ -56,5 +56,14 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/account/:path*', '/checkout/:path*', '/admin/:path*', '/expert/:path*'],
+  matcher: [
+    '/account',
+    '/account/:path*',
+    '/checkout',
+    '/checkout/:path*',
+    '/admin',
+    '/admin/:path*',
+    '/expert',
+    '/expert/:path*',
+  ],
 };
