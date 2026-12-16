@@ -1,6 +1,50 @@
+import path from 'path';
 import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
+  // Keep Turbopack rooted on this app — a Desktop-level package-lock was making
+  // it watch the whole Desktop and Fast-Refresh-loop the storefront.
+  turbopack: {
+    root: path.join(__dirname),
+  },
+  // Compat: any stray /api/<django-app>/... calls (missing /backend) still hit the BFF.
+  // Auth stays at /api/auth/* and is not rewritten.
+  async rewrites() {
+    return [
+      {
+        source: '/api/orders/:path*',
+        destination: '/api/backend/orders/:path*',
+      },
+      {
+        source: '/api/users/:path*',
+        destination: '/api/backend/users/:path*',
+      },
+      {
+        source: '/api/products/:path*',
+        destination: '/api/backend/products/:path*',
+      },
+      {
+        source: '/api/reviews/:path*',
+        destination: '/api/backend/reviews/:path*',
+      },
+      {
+        source: '/api/messaging/:path*',
+        destination: '/api/backend/messaging/:path*',
+      },
+      {
+        source: '/api/notifications/:path*',
+        destination: '/api/backend/notifications/:path*',
+      },
+      {
+        source: '/api/cms/:path*',
+        destination: '/api/backend/cms/:path*',
+      },
+      {
+        source: '/api/discounts/:path*',
+        destination: '/api/backend/discounts/:path*',
+      },
+    ];
+  },
   images: {
     remotePatterns: [
       {
