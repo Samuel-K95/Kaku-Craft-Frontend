@@ -28,6 +28,51 @@ export interface ApiOrderItem {
   unit_price: string;
   quantity: number;
   line_total: string;
+  assigned_expert?: number | null;
+  assigned_expert_name?: string | null;
+  assigned_at?: string | null;
+  queue_entered_at?: string | null;
+  production_days_base?: number | null;
+  production_days_override?: number | null;
+  effective_production_days?: number | null;
+  estimated_ready_at?: string | null;
+  queue_position?: number | null;
+  estimated_days_remaining?: number | null;
+  estimated_completion_days?: number | null;
+  expert_started_at?: string | null;
+  expert_completed_at?: string | null;
+  production_status?: 'not_started' | 'in_progress' | 'completed';
+}
+
+/** Expert desk job = one order line with parent order context. */
+export interface ApiExpertJob {
+  id: number;
+  order_id: number;
+  order_status: ApiOrder['status'];
+  product: number;
+  product_name: string;
+  size?: string;
+  quantity: number;
+  unit_price: string;
+  line_total: string;
+  shipping_address: string;
+  notes: string;
+  has_minimum_deposit: boolean;
+  assigned_expert?: number | null;
+  assigned_expert_name?: string | null;
+  assigned_at?: string | null;
+  queue_entered_at?: string | null;
+  production_days_base?: number | null;
+  production_days_override?: number | null;
+  effective_production_days?: number | null;
+  estimated_ready_at?: string | null;
+  queue_position?: number | null;
+  estimated_days_remaining?: number | null;
+  estimated_completion_days?: number | null;
+  expert_started_at?: string | null;
+  expert_completed_at?: string | null;
+  production_status?: 'not_started' | 'in_progress' | 'completed';
+  created_at: string;
 }
 
 export interface ApiPaymentProof {
@@ -63,19 +108,6 @@ export interface ApiOrder {
   notes: string;
   items: ApiOrderItem[];
   payment_proofs: ApiPaymentProof[];
-  assigned_expert?: number | null;
-  assigned_expert_name?: string | null;
-  assigned_at?: string | null;
-  queue_entered_at?: string | null;
-  production_days_base?: number | null;
-  production_days_override?: number | null;
-  effective_production_days?: number | null;
-  estimated_ready_at?: string | null;
-  queue_position?: number | null;
-  estimated_days_remaining?: number | null;
-  estimated_completion_days?: number | null;
-  expert_started_at?: string | null;
-  expert_completed_at?: string | null;
   production_status?: 'not_started' | 'in_progress' | 'completed';
   created_at: string;
   updated_at: string;

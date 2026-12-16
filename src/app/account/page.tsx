@@ -500,32 +500,6 @@ export default function AccountPage() {
                                   day: 'numeric',
                                 })}
                               </p>
-                              {(order.estimated_ready_at ||
-                                order.queue_position ||
-                                typeof order.estimated_days_remaining === 'number') && (
-                                <p className="text-xs font-medium text-[#52796F] mt-2">
-                                  {order.estimated_ready_at
-                                    ? `Estimated ready ~ ${formatDateOnly(order.estimated_ready_at, {
-                                        month: 'short',
-                                        day: 'numeric',
-                                        year: 'numeric',
-                                      })}`
-                                    : 'In production queue'}
-                                  {typeof order.estimated_days_remaining === 'number'
-                                    ? ` · ~${order.estimated_days_remaining} day${
-                                        order.estimated_days_remaining === 1 ? '' : 's'
-                                      } left`
-                                    : ''}
-                                  {order.queue_position
-                                    ? ` · queue #${order.queue_position}`
-                                    : ''}
-                                </p>
-                              )}
-                              {(order.estimated_ready_at || order.queue_position) && (
-                                <p className="text-[10px] text-[#2C302E]/40 mt-1">
-                                  Queue-based studio estimate — updates daily as work stays on schedule.
-                                </p>
-                              )}
                             </div>
                             <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
                               <div
@@ -538,21 +512,62 @@ export default function AccountPage() {
                           </div>
 
                           <div className="space-y-4">
-                            {order.items.map((item) => (
-                              <div key={item.id} className="flex items-center justify-between py-1 border-b border-[#EFEBE4]/50 last:border-none">
-                                <div className="min-w-0">
-                                  <h4 className="font-serif text-lg font-bold text-[#2C302E] truncate">
-                                    {item.product_name}
-                                  </h4>
-                                  <p className="text-[10px] uppercase tracking-widest font-bold text-[#2C302E]/50">
-                                    Qty: {item.quantity} · {formatEtb(parseFloat(item.unit_price))} each
+                            {order.items.map((item) => {
+                              const prod = item.production_status || 'not_started';
+                              const prodLabel =
+                                prod === 'in_progress'
+                                  ? 'In progress'
+                                  : prod === 'completed'
+                                    ? 'Completed'
+                                    : 'Not started';
+                              const prodStyle =
+                                prod === 'in_progress'
+                                  ? 'bg-[#D4A373]/20 text-[#B85D43]'
+                                  : prod === 'completed'
+                                    ? 'bg-[#52796F]/10 text-[#52796F]'
+                                    : 'bg-[#2C302E]/5 text-[#2C302E]/55';
+                              return (
+                                <div
+                                  key={item.id}
+                                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 py-2 border-b border-[#EFEBE4]/50 last:border-none"
+                                >
+                                  <div className="min-w-0">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                      <h4 className="font-serif text-lg font-bold text-[#2C302E] truncate">
+                                        {item.product_name}
+                                        {item.size ? ` · ${item.size}` : ''}
+                                      </h4>
+                                      <span
+                                        className={`inline-flex px-2.5 py-1 rounded-full text-[9px] font-bold tracking-widest uppercase ${prodStyle}`}
+                                      >
+                                        {prodLabel}
+                                      </span>
+                                    </div>
+                                    <p className="text-[10px] uppercase tracking-widest font-bold text-[#2C302E]/50 mt-1">
+                                      Qty: {item.quantity} · {formatEtb(parseFloat(item.unit_price))} each
+                                    </p>
+                                    {(item.estimated_ready_at ||
+                                      typeof item.estimated_days_remaining === 'number') && (
+                                      <p className="text-xs font-medium text-[#52796F] mt-1">
+                                        {item.estimated_ready_at
+                                          ? `ETA ~ ${formatDateOnly(item.estimated_ready_at, {
+                                              month: 'short',
+                                              day: 'numeric',
+                                              year: 'numeric',
+                                            })}`
+                                          : 'In production queue'}
+                                        {typeof item.estimated_days_remaining === 'number'
+                                          ? ` · ~${item.estimated_days_remaining}d left`
+                                          : ''}
+                                      </p>
+                                    )}
+                                  </div>
+                                  <p className="font-mono text-sm font-bold text-[#2C302E]">
+                                    {formatEtb(parseFloat(item.line_total))}
                                   </p>
                                 </div>
-                                <p className="font-mono text-sm font-bold text-[#2C302E]">
-                                  {formatEtb(parseFloat(item.line_total))}
-                                </p>
-                              </div>
-                            ))}
+                              );
+                            })}
                           </div>
 
                           <div className="mt-6 pt-5 border-t border-[#EFEBE4] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">

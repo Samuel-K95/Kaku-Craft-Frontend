@@ -7,10 +7,35 @@ import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
 import { StatusBadge } from '@/components/admin/StatusBadge';
 import { adminInputClass, adminLabelClass } from '@/components/admin/SlideOverForm';
 import { api, normalizeError } from '@/lib/api';
-import { ApiExpertWorkload, ApiOrder, ApiPaymentProof } from '@/types/orders';
+import { ApiExpertWorkload, ApiOrder, ApiOrderItem, ApiPaymentProof } from '@/types/orders';
 import { OrderStatus } from '@/types';
 import { formatDateOnly } from '@/lib/dates';
 import { formatEtb } from '@/lib/money';
+
+function lineProdLabel(status?: string) {
+  if (status === 'in_progress') return 'In progress';
+  if (status === 'completed') return 'Completed';
+  return 'Not started';
+}
+
+function LineProdChip({ item }: { item: ApiOrderItem }) {
+  const status = item.production_status || 'not_started';
+  const styles: Record<string, string> = {
+    not_started: 'bg-[#2C302E]/5 text-[#2C302E]/55',
+    in_progress: 'bg-[#D4A373]/20 text-[#B85D43]',
+    completed: 'bg-[#52796F]/10 text-[#52796F]',
+  };
+  return (
+    <span
+      className={`inline-flex px-2.5 py-1 rounded-full text-[9px] font-bold tracking-widest uppercase ${
+        styles[status] || styles.not_started
+      }`}
+    >
+      {lineProdLabel(status)}
+      {item.queue_position ? ` · #${item.queue_position}` : ''}
+    </span>
+  );
+}
 
 const STATUS_FILTERS: { id: OrderStatus | 'all' | 'cancelled'; label: string }[] = [
   { id: 'all', label: 'All Status' },
@@ -58,8 +83,8 @@ export default function AdminOrdersPage() {
   }, [workload]);
 
   const assignMutation = useMutation({
-    mutationFn: (vars: { orderId: number; expertId: number }) =>
-      api.post(`/orders/${vars.orderId}/assign-expert/`, { expert_id: vars.expertId }),
+    mutationFn: (vars: { itemId: number; expertId: number }) =>
+      api.post(`/orders/items/${vars.itemId}/assign-expert/`, { expert_id: vars.expertId }),
     onSuccess: () => {
       setActionError('');
       void queryClient.invalidateQueries({ queryKey: ['admin-orders'] });
@@ -216,70 +241,69 @@ export default function AdminOrdersPage() {
                 </div>
               </div>
 
-              {!isTerminal && (
-                <div className="mb-5 flex flex-col gap-2">
-                  <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-                    <label className="text-[10px] uppercase tracking-widest font-bold text-[#2C302E]/50">
-                      Assign expert
-                    </label>
-                    <select
-                      className={`${adminInputClass} max-w-md`}
-                      value={order.assigned_expert ?? ''}
-                      onChange={(e) => {
-                        const expertId = Number(e.target.value);
-                        if (!expertId) return;
-                        assignMutation.mutate({ orderId: order.id, expertId });
-                      }}
-                    >
-                      <option value="">Select expert…</option>
-                      {experts.map((ex) => {
-                        const load = workloadById.get(ex.id);
-                        const clearLabel = load?.projected_clear_date
-                          ? ` · clear ~${formatDateOnly(load.projected_clear_date)}`
-                          : '';
-                        return (
-                          <option key={ex.id} value={ex.id}>
-                            {ex.full_name}
-                            {load ? ` · ${load.open_jobs} in queue${clearLabel}` : ''}
-                            {order.assigned_expert === ex.id ? ' (current)' : ''}
-                          </option>
-                        );
-                      })}
-                    </select>
-                  </div>
-                  {(order.queue_position || order.estimated_ready_at) && (
-                    <p className="text-xs font-medium text-[#52796F]">
-                      {order.queue_position ? `Queue #${order.queue_position}` : 'Queued'}
-                      {order.estimated_ready_at
-                        ? ` · ETA ${formatDateOnly(order.estimated_ready_at)}`
-                        : ''}
-                      {typeof order.estimated_days_remaining === 'number'
-                        ? ` · ~${order.estimated_days_remaining}d left`
-                        : ''}
-                      {order.effective_production_days
-                        ? ` · ${order.effective_production_days}d job`
-                        : ''}
-                    </p>
-                  )}
-                </div>
-              )}
-
-              {/* Line Items */}
-              <div className="space-y-2 mb-5">
-                {order.items?.map((item, idx) => (
+              {/* Line Items + per-line expert assign */}
+              <div className="space-y-3 mb-5">
+                {order.items?.map((item) => (
                   <div
-                    key={idx}
-                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-sm font-medium py-2 border-b border-[#EFEBE4]/60 last:border-0"
+                    key={item.id}
+                    className="flex flex-col gap-2 py-3 border-b border-[#EFEBE4]/60 last:border-0"
                   >
-                    <div className="min-w-0">
-                      <span className="font-bold text-[#2C302E]">{item.product_name}</span>
-                      <span className="text-[#2C302E]/50"> × {item.quantity}</span>
-                    </div>
-                    <div className="flex items-center gap-3 shrink-0">
-                      <span className="font-mono font-bold">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-sm font-medium">
+                      <div className="min-w-0 flex flex-wrap items-center gap-2">
+                        <span className="font-bold text-[#2C302E]">
+                          {item.product_name}
+                          {item.size ? ` · ${item.size}` : ''}
+                        </span>
+                        <span className="text-[#2C302E]/50"> × {item.quantity}</span>
+                        <LineProdChip item={item} />
+                      </div>
+                      <span className="font-mono font-bold shrink-0">
                         {formatEtb(item.line_total || '0')}
                       </span>
                     </div>
+                    {!isTerminal && item.production_status !== 'completed' && (
+                      <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                        <label className="text-[10px] uppercase tracking-widest font-bold text-[#2C302E]/50">
+                          Expert
+                        </label>
+                        <select
+                          className={`${adminInputClass} max-w-md`}
+                          value={item.assigned_expert ?? ''}
+                          onChange={(e) => {
+                            const expertId = Number(e.target.value);
+                            if (!expertId) return;
+                            assignMutation.mutate({ itemId: item.id, expertId });
+                          }}
+                        >
+                          <option value="">Select expert…</option>
+                          {experts.map((ex) => {
+                            const load = workloadById.get(ex.id);
+                            const clearLabel = load?.projected_clear_date
+                              ? ` · clear ~${formatDateOnly(load.projected_clear_date)}`
+                              : '';
+                            return (
+                              <option key={ex.id} value={ex.id}>
+                                {ex.full_name}
+                                {load ? ` · ${load.open_jobs} in queue${clearLabel}` : ''}
+                                {item.assigned_expert === ex.id ? ' (current)' : ''}
+                              </option>
+                            );
+                          })}
+                        </select>
+                      </div>
+                    )}
+                    {(item.queue_position || item.estimated_ready_at) && (
+                      <p className="text-xs font-medium text-[#52796F]">
+                        {item.assigned_expert_name ? `${item.assigned_expert_name} · ` : ''}
+                        {item.queue_position ? `Queue #${item.queue_position}` : 'Queued'}
+                        {item.estimated_ready_at
+                          ? ` · ETA ${formatDateOnly(item.estimated_ready_at)}`
+                          : ''}
+                        {typeof item.estimated_days_remaining === 'number'
+                          ? ` · ~${item.estimated_days_remaining}d left`
+                          : ''}
+                      </p>
+                    )}
                   </div>
                 ))}
               </div>

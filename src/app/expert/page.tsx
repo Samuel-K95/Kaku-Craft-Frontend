@@ -4,10 +4,12 @@ import React, { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, Play, Clock, AlertCircle } from 'lucide-react';
 import { adminInputClass, adminLabelClass } from '@/components/admin/SlideOverForm';
+import { useAuth } from '@/context/AuthContext';
 import { api, normalizeError } from '@/lib/api';
 import { formatDateOnly } from '@/lib/dates';
 import { formatEtb } from '@/lib/money';
-import { ApiOrder } from '@/types/orders';
+import { isAdminUser } from '@/lib/roles';
+import { ApiExpertJob, ApiOrderItem } from '@/types/orders';
 
 type ProdFilter = 'not_started' | 'in_progress' | 'completed' | 'all';
 type SortMode = 'queue' | 'oldest' | 'newest' | 'eta';
@@ -38,54 +40,68 @@ function ProdBadge({ status }: { status: string }) {
   );
 }
 
-function jobStatus(order: ApiOrder): ProdFilter {
-  if (order.production_status === 'completed' || order.expert_completed_at) {
+function jobStatus(job: ApiExpertJob): ProdFilter {
+  if (job.production_status === 'completed' || job.expert_completed_at) {
     return 'completed';
   }
-  if (order.expert_started_at || order.production_status === 'in_progress') {
+  if (job.expert_started_at || job.production_status === 'in_progress') {
     return 'in_progress';
   }
   return 'not_started';
 }
 
 export default function ExpertPage() {
+  const { user, isAuthenticated, isLoading: authLoading } = useAuth();
   const queryClient = useQueryClient();
   const [prodFilter, setProdFilter] = useState<ProdFilter>('all');
   const [sortMode, setSortMode] = useState<SortMode>('queue');
   const [daysDraft, setDaysDraft] = useState<Record<number, string>>({});
   const [error, setError] = useState('');
   const [pendingId, setPendingId] = useState<number | null>(null);
+  const asAdmin = isAdminUser(user);
 
   const {
     data: jobs = [],
     isLoading,
     isError,
+    error: jobsError,
     refetch,
   } = useQuery({
-    queryKey: ['expert-jobs'],
-    queryFn: () => api.get<ApiOrder[]>('/orders/expert/jobs/'),
+    queryKey: ['expert-jobs', user?.id, user?.role],
+    enabled: isAuthenticated && !authLoading,
+    queryFn: async () => {
+      const data = await api.get<ApiExpertJob[]>('/orders/expert/jobs/');
+      if (!Array.isArray(data)) {
+        throw new Error('Unexpected jobs response from API.');
+      }
+      return data;
+    },
     staleTime: 10 * 1000,
+    refetchOnWindowFocus: true,
+    retry: 2,
   });
 
   const startMutation = useMutation({
     mutationFn: (vars: { id: number; days: number }) =>
-      api.post<ApiOrder>(`/orders/${vars.id}/expert/start/`, { days: vars.days }),
+      api.post<ApiOrderItem>(`/orders/items/${vars.id}/expert/start/`, { days: vars.days }),
     onMutate: (vars) => {
       setPendingId(vars.id);
       setError('');
     },
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['expert-jobs'] }),
+    onSuccess: () =>
+      void queryClient.invalidateQueries({ queryKey: ['expert-jobs'] }),
     onError: (err) => setError(normalizeError(err)),
     onSettled: () => setPendingId(null),
   });
 
   const completeMutation = useMutation({
-    mutationFn: (id: number) => api.post<ApiOrder>(`/orders/${id}/expert/complete/`, {}),
+    mutationFn: (id: number) => api.post<ApiOrderItem>(`/orders/items/${id}/expert/complete/`, {}),
     onMutate: (id) => {
       setPendingId(id);
       setError('');
     },
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['expert-jobs'] }),
+    onSuccess: () =>
+      void queryClient.invalidateQueries({ queryKey: ['expert-jobs'] }),
     onError: (err) => setError(normalizeError(err)),
     onSettled: () => setPendingId(null),
   });
@@ -141,14 +157,26 @@ export default function ExpertPage() {
 
       {isError && (
         <div className="mb-4 rounded-2xl bg-[#B85D43]/10 border border-[#B85D43]/20 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <p className="text-xs font-medium text-[#B85D43]">Couldn’t load your jobs.</p>
+          <div>
+            <p className="text-xs font-medium text-[#B85D43]">Couldn’t load your jobs.</p>
+            <p className="text-[11px] text-[#B85D43]/80 mt-1">{normalizeError(jobsError)}</p>
+            <p className="text-[11px] text-[#2C302E]/55 mt-1">
+              Sign in as the expert account that was assigned on Admin → Orders, then retry.
+            </p>
+          </div>
           <button
             type="button"
             onClick={() => void refetch()}
-            className="text-[10px] uppercase tracking-widest font-bold text-[#B85D43] underline"
+            className="text-[10px] uppercase tracking-widest font-bold text-[#B85D43] underline shrink-0"
           >
             Retry
           </button>
+        </div>
+      )}
+
+      {asAdmin && !isError && (
+        <div className="mb-4 rounded-2xl bg-[#52796F]/10 border border-[#52796F]/20 px-4 py-3 text-xs font-medium text-[#52796F]">
+          Viewing as admin — showing every line that has an assigned expert.
         </div>
       )}
 
@@ -208,17 +236,19 @@ export default function ExpertPage() {
       </div>
 
       <div className="space-y-4">
-        {isLoading && (
+        {(isLoading || authLoading) && (
           <p className="text-sm text-[#2C302E]/50 py-8 text-center">Loading your jobs…</p>
         )}
-        {!isLoading && !isError && myJobs.length === 0 && (
+        {!isLoading && !authLoading && !isError && myJobs.length === 0 && (
           <div className="rounded-[28px] border border-[#EFEBE4] bg-[#EFEBE4]/40 p-12 text-center">
             <p className="font-serif text-2xl text-[#2C302E]">
               {jobs.length === 0 ? 'No jobs assigned yet.' : 'No jobs in this filter.'}
             </p>
             <p className="text-sm font-medium text-[#2C302E]/60 mt-2">
               {jobs.length === 0
-                ? 'Assigned work from the admin will show up here once the deposit clears.'
+                ? asAdmin
+                  ? 'Assign an expert per line on Admin → Orders. Jobs appear here as soon as they are assigned.'
+                  : 'Ask admin to assign order lines to your expert account on Admin → Orders. They show up here immediately (you can start after the deposit is verified).'
                 : 'Try another status filter to see the rest of your queue.'}
             </p>
             {jobs.length > 0 && prodFilter !== 'all' && (
@@ -233,89 +263,83 @@ export default function ExpertPage() {
           </div>
         )}
 
-        {myJobs.map((order) => {
-          const status = jobStatus(order);
-          const depositReady = Boolean(order.has_minimum_deposit);
+        {myJobs.map((job) => {
+          const status = jobStatus(job);
+          const depositReady = Boolean(job.has_minimum_deposit);
           const waitingDeposit = !depositReady && status !== 'completed';
           const suggested = Math.min(
             365,
             Math.max(
               1,
               Number(
-                order.production_days_override ||
-                  order.effective_production_days ||
-                  order.production_days_base ||
+                job.production_days_override ||
+                  job.effective_production_days ||
+                  job.production_days_base ||
                   14
               ) || 14
             )
           );
-          const draftDays = daysDraft[order.id] ?? String(suggested);
+          const draftDays = daysDraft[job.id] ?? String(suggested);
           const parseDays = () =>
             Math.min(365, Math.max(1, Math.round(Number(draftDays) || suggested)));
-          const busy = pendingId === order.id;
+          const busy = pendingId === job.id;
           const canStart = status === 'not_started' && depositReady;
           const canUpdate = status === 'in_progress';
-          const canComplete = status === 'in_progress' && Boolean(order.expert_started_at);
+          const canComplete = status === 'in_progress' && Boolean(job.expert_started_at);
 
           return (
             <div
-              key={order.id}
+              key={job.id}
               className="rounded-[28px] border border-[#EFEBE4] bg-[#FDFBF7] p-6 sm:p-8 hover:border-[#D4A373]/50 transition-all"
             >
               <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 mb-5 pb-5 border-b border-[#EFEBE4]">
                 <div>
                   <p className="font-mono text-xs font-bold uppercase tracking-widest mb-2">
-                    Order #{order.id}
-                    {order.queue_position ? ` · Queue #${order.queue_position}` : ''}
-                    {order.assigned_expert_name ? ` · ${order.assigned_expert_name}` : ''}
+                    Order #{job.order_id}
+                    {job.queue_position ? ` · Queue #${job.queue_position}` : ''}
+                    {job.assigned_expert_name ? ` · ${job.assigned_expert_name}` : ''}
                   </p>
-                  <p className="text-xs font-medium text-[#2C302E]/50">
-                    Ordered {new Date(order.created_at).toLocaleDateString()}
-                    {order.estimated_ready_at
-                      ? ` · ready ~${formatDateOnly(order.estimated_ready_at)}`
+                  <p className="font-serif text-xl font-bold text-[#2C302E]">
+                    {job.product_name}
+                    {job.size ? ` · ${job.size}` : ''}
+                  </p>
+                  <p className="text-[10px] uppercase tracking-widest font-bold text-[#2C302E]/50 mt-1">
+                    Qty {job.quantity} · {formatEtb(job.line_total)}
+                  </p>
+                  <p className="text-xs font-medium text-[#2C302E]/50 mt-2">
+                    Ordered {new Date(job.created_at).toLocaleDateString()}
+                    {job.estimated_ready_at
+                      ? ` · ready ~${formatDateOnly(job.estimated_ready_at)}`
                       : ''}
-                    {typeof order.estimated_days_remaining === 'number'
-                      ? ` · ~${order.estimated_days_remaining}d left`
+                    {typeof job.estimated_days_remaining === 'number'
+                      ? ` · ~${job.estimated_days_remaining}d left`
                       : ''}
                   </p>
                   <p className="text-[10px] font-medium text-[#2C302E]/40 mt-1">
                     Job length:{' '}
-                    {order.production_days_override
-                      ? `${order.production_days_override}d (override)`
-                      : `${order.production_days_base || suggested}d base`}
+                    {job.production_days_override
+                      ? `${job.production_days_override}d (override)`
+                      : `${job.production_days_base || suggested}d base`}
                   </p>
                 </div>
                 <ProdBadge status={status} />
               </div>
 
-              <div className="space-y-3 mb-6">
-                {order.items.map((item) => (
-                  <div key={item.id} className="flex items-center gap-4">
-                    <div className="min-w-0 flex-1">
-                      <p className="font-serif text-lg font-bold truncate">{item.product_name}</p>
-                      <p className="text-[10px] uppercase tracking-widest font-bold text-[#2C302E]/50 mt-1">
-                        Qty {item.quantity} · {formatEtb(item.line_total)}
-                      </p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              {(order.shipping_address || order.notes) && (
+              {(job.shipping_address || job.notes) && (
                 <div className="rounded-2xl bg-[#EFEBE4]/40 border border-[#EFEBE4] p-4 mb-5 space-y-2">
-                  {order.shipping_address ? (
+                  {job.shipping_address ? (
                     <div>
                       <p className={adminLabelClass}>Ship / contact</p>
                       <p className="text-sm font-medium text-[#2C302E] mt-1 whitespace-pre-wrap">
-                        {order.shipping_address}
+                        {job.shipping_address}
                       </p>
                     </div>
                   ) : null}
-                  {order.notes ? (
+                  {job.notes ? (
                     <div>
                       <p className={adminLabelClass}>Order notes</p>
                       <p className="text-sm font-medium text-[#2C302E]/80 mt-1 whitespace-pre-wrap">
-                        {order.notes}
+                        {job.notes}
                       </p>
                     </div>
                   ) : null}
@@ -345,7 +369,7 @@ export default function ExpertPage() {
                       className={`${adminInputClass} max-w-[120px] disabled:opacity-50`}
                       value={draftDays}
                       onChange={(e) =>
-                        setDaysDraft((prev) => ({ ...prev, [order.id]: e.target.value }))
+                        setDaysDraft((prev) => ({ ...prev, [job.id]: e.target.value }))
                       }
                     />
                   </div>
@@ -363,7 +387,7 @@ export default function ExpertPage() {
                     disabled={busy}
                     onClick={() =>
                       startMutation.mutate({
-                        id: order.id,
+                        id: job.id,
                         days: parseDays(),
                       })
                     }
@@ -379,7 +403,7 @@ export default function ExpertPage() {
                     disabled={busy}
                     onClick={() =>
                       startMutation.mutate({
-                        id: order.id,
+                        id: job.id,
                         days: parseDays(),
                       })
                     }
@@ -392,7 +416,7 @@ export default function ExpertPage() {
                   <button
                     type="button"
                     disabled={busy}
-                    onClick={() => completeMutation.mutate(order.id)}
+                    onClick={() => completeMutation.mutate(job.id)}
                     className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#52796F] text-white text-[10px] uppercase tracking-widest font-bold hover:bg-[#3f5c55] disabled:opacity-50"
                   >
                     <CheckCircle2 className="w-3.5 h-3.5" />
@@ -407,8 +431,8 @@ export default function ExpertPage() {
                 {status === 'completed' && (
                   <p className="text-xs font-medium text-[#52796F]">
                     Finished{' '}
-                    {order.expert_completed_at
-                      ? new Date(order.expert_completed_at).toLocaleDateString()
+                    {job.expert_completed_at
+                      ? new Date(job.expert_completed_at).toLocaleDateString()
                       : ''}
                   </p>
                 )}
