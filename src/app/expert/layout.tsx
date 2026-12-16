@@ -11,7 +11,7 @@ function ExpertShell({ children }: { children: React.ReactNode }) {
   const { user, logout } = useAuth();
 
   return (
-    <main className="relative min-h-screen py-16 px-4 md:px-8 lg:px-12 bg-[#FDFBF7]/70 backdrop-blur-sm text-[#2C302E] select-none">
+    <main className="relative min-h-screen py-16 px-4 md:px-8 lg:px-12 bg-[#FDFBF7]/70 backdrop-blur-sm text-[#2C302E]">
       <div className="max-w-7xl mx-auto relative z-10">
         <div className="mb-10 flex flex-col sm:flex-row sm:items-end justify-between gap-6">
           <div className="space-y-2">

@@ -338,7 +338,7 @@ export default function AccountPage() {
 
   if (!isAuthenticated || !user) {
     return (
-      <main className="min-h-[70vh] flex flex-col items-center justify-center text-center space-y-4 px-4 select-none">
+      <main className="min-h-[70vh] flex flex-col items-center justify-center text-center space-y-4 px-4">
         <h1 className="font-serif text-4xl text-[#2C302E]">Sign In Required</h1>
         <p className="text-sm text-[#2C302E]/60 max-w-sm">
           Please sign in to view your orders, track craft progress, and manage your account.
@@ -370,7 +370,7 @@ export default function AccountPage() {
   ];
 
   return (
-    <main className="relative min-h-screen py-16 px-4 md:px-8 lg:px-12 bg-[#FDFBF7]/70 backdrop-blur-sm text-[#2C302E] select-none">
+    <main className="relative min-h-screen py-16 px-4 md:px-8 lg:px-12 bg-[#FDFBF7]/70 backdrop-blur-sm text-[#2C302E]">
       <div className="max-w-7xl mx-auto relative z-10">
         {/* Header */}
         <div className="mb-12 space-y-3">

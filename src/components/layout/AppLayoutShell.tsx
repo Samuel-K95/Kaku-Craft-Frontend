@@ -7,7 +7,6 @@ import { Footer } from '@/components/layout/Footer';
 import { FaqAssistantWidget } from '@/components/cms/FaqAssistantWidget';
 import { ImpersonationBanner } from '@/components/auth/ImpersonationBanner';
 import { FloatingYarnThreads } from '@/components/ui/FloatingYarnThreads';
-import { CustomCursor } from '@/components/ui/CustomCursor';
 
 function isMarketingStorefront(pathname: string): boolean {
   return (
@@ -34,13 +33,8 @@ export function AppLayoutShell({ children }: { children: React.ReactNode }) {
 
   return (
     <>
-      {/* Ambient motion only on marketing pages — not account/admin/expert. */}
-      {showAmbientMotion && (
-        <>
-          <FloatingYarnThreads />
-          <CustomCursor />
-        </>
-      )}
+      {/* Ambient yarn only on marketing pages — not account/admin/expert. */}
+      {showAmbientMotion && <FloatingYarnThreads />}
 
       {/* Global so exit-impersonation works on shop, account, expert, and admin. */}
       {!isAuthPage && <ImpersonationBanner />}

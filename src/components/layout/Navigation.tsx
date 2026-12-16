@@ -60,7 +60,7 @@ export const Navigation: React.FC<{ cartCount?: number }> = () => {
 
   return (
     <>
-      <header className="sticky top-0 z-50 bg-[#EFEBE4] border-b border-[#D4A373]/20 transition-all duration-300 select-none">
+      <header className="sticky top-0 z-50 bg-[#EFEBE4] border-b border-[#D4A373]/20 transition-all duration-300">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-12 h-16 sm:h-20 flex items-center justify-between">
           
           {/* Left Navigation */}

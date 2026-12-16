@@ -31,7 +31,7 @@ export default function ProductDetailClient({ product, relatedProducts }: Produc
   };
 
   return (
-    <main className="relative py-10 sm:py-16 md:py-24 px-4 md:px-12 bg-transparent text-[#2C302E] select-none min-h-screen overflow-x-hidden">
+    <main className="relative py-10 sm:py-16 md:py-24 px-4 md:px-12 bg-transparent text-[#2C302E] min-h-screen overflow-x-hidden">
       <div className="max-w-7xl mx-auto relative z-10 space-y-10 sm:space-y-16">
         
         {/* Breadcrumb / Back Navigation */}

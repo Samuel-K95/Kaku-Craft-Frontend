@@ -119,7 +119,7 @@ export const ContactView: React.FC = () => {
   };
 
   return (
-    <main className="relative py-10 sm:py-14 md:py-16 px-4 md:px-12 bg-[#FDFBF7]/70 backdrop-blur-sm text-[#2C302E] select-none overflow-x-hidden">
+    <main className="relative py-10 sm:py-14 md:py-16 px-4 md:px-12 bg-[#FDFBF7]/70 backdrop-blur-sm text-[#2C302E] overflow-x-hidden">
       <div className="max-w-7xl mx-auto relative z-10 space-y-10 sm:space-y-16">
         
         {/* --- EDITORIAL HEADER --- */}

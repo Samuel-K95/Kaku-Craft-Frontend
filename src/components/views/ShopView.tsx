@@ -204,7 +204,7 @@ export const ShopView: React.FC<ShopViewProps> = ({
   const maxPct = ((rangeMax - priceBounds.min) / rangeSpan) * 100;
 
   return (
-    <main className="relative min-h-screen py-10 sm:py-14 md:py-16 px-3 sm:px-4 md:px-8 lg:px-12 bg-[#FDFBF7]/70 backdrop-blur-sm text-[#2C302E] select-none overflow-x-hidden">
+    <main className="relative min-h-screen py-10 sm:py-14 md:py-16 px-3 sm:px-4 md:px-8 lg:px-12 bg-[#FDFBF7]/70 backdrop-blur-sm text-[#2C302E] overflow-x-hidden">
       <div className="w-full max-w-7xl mx-auto relative z-10">
         <div className="text-center max-w-3xl mx-auto mb-8 sm:mb-12 space-y-3 sm:space-y-4">
           <div className="inline-flex items-center space-x-2 text-[10px] sm:text-xs uppercase font-bold tracking-[0.3em] text-[#D4A373] bg-[#EFEBE4]/80 backdrop-blur-md px-4 sm:px-5 py-2 rounded-full border border-[#EFEBE4]">

@@ -69,7 +69,7 @@ export const AboutView: React.FC = () => {
   const featured = gallery[0];
 
   return (
-    <main className="relative min-h-screen py-10 sm:py-14 md:py-16 px-4 sm:px-6 md:px-12 bg-[#FDFBF7]/70 backdrop-blur-sm text-[#2C302E] select-none overflow-x-hidden">
+    <main className="relative min-h-screen py-10 sm:py-14 md:py-16 px-4 sm:px-6 md:px-12 bg-[#FDFBF7]/70 backdrop-blur-sm text-[#2C302E] overflow-x-hidden">
       <div className="max-w-7xl mx-auto relative z-10 space-y-12 sm:space-y-16 md:space-y-20">
         {/* Header */}
         <div className="text-center max-w-3xl mx-auto space-y-3 sm:space-y-4">
