@@ -3,7 +3,7 @@ export const AUTH_COOKIE_ACCESS = 'kaku_access';
 export const AUTH_COOKIE_REFRESH = 'kaku_refresh';
 export const AUTH_COOKIE_ROLE = 'kaku_role';
 
-export const ADMIN_ROLES = new Set(['admin', 'super_admin', 'system_admin']);
+export const ADMIN_ROLES = new Set(['admin', 'super_admin']);
 export const EXPERT_ROLES = new Set(['expert']);
 
 export function isAdminRole(role?: string | null): boolean {

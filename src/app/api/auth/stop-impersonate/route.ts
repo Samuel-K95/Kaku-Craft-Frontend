@@ -6,7 +6,7 @@ import {
   verifyAccessToken,
 } from '@/lib/auth-cookies';
 
-/** Restore stashed system_admin session cookies after impersonation. */
+/** Restore stashed impersonator session cookies after impersonation. */
 export async function POST() {
   const jar = await getCookieJar();
   if (!restoreImpersonatorCookies(jar)) {

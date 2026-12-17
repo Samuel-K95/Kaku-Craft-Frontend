@@ -33,6 +33,7 @@ export function mapBackendUser(payload: BackendUserPayload): User {
     role: payload.role,
     avatarUrl: payload.profile_picture,
     dateJoined: payload.date_joined,
+    canImpersonate: Boolean(payload.can_impersonate),
   };
 }
 

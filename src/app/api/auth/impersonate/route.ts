@@ -31,7 +31,7 @@ export async function POST(request: Request) {
   }
 
   const actor = await verifyAccessToken(access);
-  if (!actor || actor.role !== 'system_admin') {
+  if (!actor || actor.role !== 'super_admin') {
     return NextResponse.json(
       { detail: 'You do not have permission to impersonate users.' },
       { status: 403 }

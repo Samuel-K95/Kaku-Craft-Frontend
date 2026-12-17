@@ -1,4 +1,4 @@
-export type UserRole = 'user' | 'customer' | 'expert' | 'admin' | 'super_admin' | 'system_admin';
+export type UserRole = 'customer' | 'expert' | 'admin' | 'super_admin';
 
 export interface User {
   id: string | number;
@@ -7,6 +7,7 @@ export interface User {
   role: UserRole;
   avatarUrl: string | null;
   dateJoined: string;
+  canImpersonate?: boolean;
 }
 
 export interface AuthTokens {
@@ -21,6 +22,7 @@ export interface BackendUserPayload {
   role: UserRole;
   profile_picture: string | null;
   date_joined: string;
+  can_impersonate?: boolean;
 }
 
 export interface LoginResponse {
