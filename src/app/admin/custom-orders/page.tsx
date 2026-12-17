@@ -7,6 +7,7 @@ import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
 import { adminInputClass, adminLabelClass } from '@/components/admin/formStyles';
 import { LoadingSpinner, LoadingState } from '@/components/ui/LoadingSpinner';
 import { api, normalizeError } from '@/lib/api';
+import { toast } from '@/lib/toast';
 import { ApiCustomOrder, ApiCustomOrderPaymentProof } from '@/types/orders';
 import { formatEtb } from '@/lib/money';
 
@@ -64,11 +65,19 @@ export default function AdminCustomOrdersPage() {
         quoted_price: vars.quoted_price,
         admin_note: vars.admin_note || '',
       }),
-    onSuccess: () => {
+    onSuccess: (_data, vars) => {
       setError('');
       invalidate();
+      toast.success(
+        vars.approve ? 'Custom order approved with quote.' : 'Custom order rejected.',
+        vars.approve ? 'Approved' : 'Rejected'
+      );
     },
-    onError: (err) => setError(normalizeError(err)),
+    onError: (err) => {
+      const msg = normalizeError(err);
+      setError(msg);
+      toast.error(msg, 'Decision failed');
+    },
   });
 
   const quoteMutation = useMutation({
@@ -80,8 +89,13 @@ export default function AdminCustomOrdersPage() {
     onSuccess: () => {
       setError('');
       invalidate();
+      toast.success('Quote updated for the customer.', 'Quote saved');
     },
-    onError: (err) => setError(normalizeError(err)),
+    onError: (err) => {
+      const msg = normalizeError(err);
+      setError(msg);
+      toast.error(msg, 'Couldn’t update quote');
+    },
   });
 
   const statusMutation = useMutation({
@@ -90,8 +104,13 @@ export default function AdminCustomOrdersPage() {
     onSuccess: () => {
       setError('');
       invalidate();
+      toast.success('Custom order status updated.', 'Updated');
     },
-    onError: (err) => setError(normalizeError(err)),
+    onError: (err) => {
+      const msg = normalizeError(err);
+      setError(msg);
+      toast.error(msg, 'Status update failed');
+    },
   });
 
   const reviewMutation = useMutation({
@@ -100,11 +119,16 @@ export default function AdminCustomOrdersPage() {
         approve: vars.approve,
         admin_note: vars.admin_note,
       }),
-    onSuccess: () => {
+    onSuccess: (_data, vars) => {
       setReviewProof(null);
       setAdminNote('');
       invalidate();
+      toast.success(
+        vars.approve ? 'Payment proof approved.' : 'Payment proof rejected.',
+        vars.approve ? 'Approved' : 'Rejected'
+      );
     },
+    onError: (err) => toast.error(normalizeError(err), 'Review failed'),
   });
 
   const draftFor = (order: ApiCustomOrder) =>

@@ -12,6 +12,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { api, normalizeError } from '@/lib/api';
+import { toast } from '@/lib/toast';
 import { FALLBACK_PRODUCT_IMAGE } from '@/lib/adminProducts';
 import {
   ADMIN_ORDER_CHANNELS,
@@ -160,13 +161,18 @@ export default function AdminNewOrderPage() {
   const createOrder = useMutation({
     mutationFn: (payload: AdminCreateOrderPayload) =>
       api.post<ApiOrder>('/orders/admin-create/', payload),
-    onSuccess: () => {
+    onSuccess: (order) => {
       void queryClient.invalidateQueries({ queryKey: ['admin-orders'] });
       void queryClient.invalidateQueries({ queryKey: ['admin-products'] });
       void queryClient.invalidateQueries({ queryKey: ['products'] });
+      toast.success(`Order #${order.id} created.`, 'Order placed');
       router.push('/admin/orders');
     },
-    onError: (err) => setSubmitError(normalizeError(err)),
+    onError: (err) => {
+      const msg = normalizeError(err);
+      setSubmitError(msg);
+      toast.error(msg, 'Couldn’t create order');
+    },
   });
 
   const handleSubmit = () => {

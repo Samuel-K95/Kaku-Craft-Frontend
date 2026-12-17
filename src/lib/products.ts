@@ -46,6 +46,10 @@ export function mapApiProductToUiProduct(p: ApiProduct): Product {
     stock: typeof p.stock_quantity === 'number' ? p.stock_quantity : 0,
     productionDays: typeof p.production_days === 'number' ? p.production_days : 14,
     sizeVariants,
+    videoUrl:
+      typeof p.social_links?.tiktok === 'string' && p.social_links.tiktok.trim()
+        ? p.social_links.tiktok.trim()
+        : undefined,
   };
 }
 

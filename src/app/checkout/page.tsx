@@ -22,6 +22,7 @@ import { PriceTag, formatPercent, isOnSale } from '@/components/shop/PriceTag';
 import { LoadingSpinner, LoadingState } from '@/components/ui/LoadingSpinner';
 import { getPaymentMethod, PaymentMethodId } from '@/lib/payment-methods';
 import { PaymentMethodPicker } from '@/components/checkout/PaymentMethodPicker';
+import { toast } from '@/lib/toast';
 
 const CHECKOUT_PENDING_KEY = 'kaku_checkout_pending_v1';
 
@@ -184,19 +185,24 @@ export default function CheckoutPage() {
     }
 
     if (isCartLoading) {
-      setError('Your bag is still syncing. Please wait a moment and try again.');
+      const msg = 'Your bag is still syncing. Please wait a moment and try again.';
+      setError(msg);
+      toast.info(msg, 'Almost ready');
       return;
     }
 
     if (hasUnsyncedGuestLines) {
-      setError(
-        'Some bag items are not synced to your account yet. Remove them or re-add from the shop before checkout.'
-      );
+      const msg =
+        'Some bag items are not synced to your account yet. Remove them or re-add from the shop before checkout.';
+      setError(msg);
+      toast.error(msg, 'Bag not synced');
       return;
     }
 
     if (cartItems.length === 0) {
-      setError('Your cart is empty.');
+      const msg = 'Your cart is empty.';
+      setError(msg);
+      toast.info(msg, 'Nothing to checkout');
       return;
     }
 
@@ -215,8 +221,11 @@ export default function CheckoutPage() {
       writePendingCheckout({ orderId: order.id, snapshot });
       void queryClient.invalidateQueries({ queryKey: ['orders'] });
       setStep(2);
+      toast.success(`Order #${order.id} created — next, send your deposit proof.`, 'Order placed');
     } catch (err) {
-      setError(normalizeError(err));
+      const msg = normalizeError(err);
+      setError(msg);
+      toast.error(msg, 'Checkout failed');
     } finally {
       setLoading(false);
     }
@@ -230,19 +239,27 @@ export default function CheckoutPage() {
 
   const handleSubmitProof = async () => {
     if (!createdOrder) {
-      setError('No order found. Please return to shipping details.');
+      const msg = 'No order found. Please return to shipping details.';
+      setError(msg);
+      toast.error(msg, 'Missing order');
       return;
     }
     if (!file) {
-      setError('Please upload a screenshot of your Telebirr or CBE payment confirmation.');
+      const msg = 'Please upload a screenshot of your Telebirr or CBE payment confirmation.';
+      setError(msg);
+      toast.info(msg, 'Receipt needed');
       return;
     }
     if (!file.type.startsWith('image/')) {
-      setError('Payment proof must be an image (JPG, PNG, or WebP).');
+      const msg = 'Payment proof must be an image (JPG, PNG, or WebP).';
+      setError(msg);
+      toast.error(msg, 'Invalid file');
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
-      setError('Payment proof must be 5MB or smaller.');
+      const msg = 'Payment proof must be 5MB or smaller.';
+      setError(msg);
+      toast.error(msg, 'File too large');
       return;
     }
 
@@ -278,8 +295,11 @@ export default function CheckoutPage() {
       writePendingCheckout(null);
       void queryClient.invalidateQueries({ queryKey: ['orders'] });
       setStep(3);
+      toast.success('We’ll review your deposit shortly.', 'Proof submitted');
     } catch (err) {
-      setError(normalizeError(err));
+      const msg = normalizeError(err);
+      setError(msg);
+      toast.error(msg, 'Upload failed');
     } finally {
       setLoading(false);
     }

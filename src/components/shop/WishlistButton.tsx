@@ -5,7 +5,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Heart } from 'lucide-react';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { useAuth } from '@/context/AuthContext';
-import { api } from '@/lib/api';
+import { api, normalizeError } from '@/lib/api';
+import { toast } from '@/lib/toast';
 import { ApiWishlistItem } from '@/types/reviews';
 
 function resolveNumericProductId(productId: string | number): number | null {
@@ -45,7 +46,14 @@ export const WishlistButton: React.FC<{
         await api.post('/reviews/wishlist/', { product_id: numericId });
       }
     },
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['wishlist'] }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['wishlist'] });
+      toast.success(
+        wished ? 'Removed from your wishlist.' : 'Saved to your wishlist.',
+        wished ? 'Removed' : 'Saved'
+      );
+    },
+    onError: (err) => toast.error(normalizeError(err), 'Wishlist update failed'),
   });
 
   if (!isAuthenticated || numericId == null) return null;

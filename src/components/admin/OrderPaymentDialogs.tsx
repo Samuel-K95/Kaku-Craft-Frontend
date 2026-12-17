@@ -15,6 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { adminInputClass, adminLabelClass, adminSecondaryButtonClass } from '@/components/admin/formStyles';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { api, normalizeError } from '@/lib/api';
+import { toast } from '@/lib/toast';
 import { ADMIN_PAYMENT_METHODS, AdminOrderPaymentInput, PAYMENT_METHOD_LABELS } from '@/lib/adminOrders';
 import { formatEtb } from '@/lib/money';
 import { cn } from '@/lib/utils';
@@ -56,9 +57,14 @@ export function RecordPaymentDialog({
       }),
     onSuccess: () => {
       invalidateOrders(queryClient);
+      toast.success('Payment recorded on the order.', 'Payment saved');
       onOpenChange(false);
     },
-    onError: (err) => setError(normalizeError(err)),
+    onError: (err) => {
+      const msg = normalizeError(err);
+      setError(msg);
+      toast.error(msg, 'Couldn’t record payment');
+    },
   });
 
   const quickAmounts = order
@@ -193,11 +199,19 @@ export function ReviewProofDialog({
   const review = useMutation({
     mutationFn: (approve: boolean) =>
       api.post(`/orders/payment-proofs/${target?.proof.id}/review/`, { approve, admin_note: adminNote }),
-    onSuccess: () => {
+    onSuccess: (_data, approve) => {
       invalidateOrders(queryClient);
+      toast.success(
+        approve ? 'Payment proof approved.' : 'Payment proof rejected.',
+        approve ? 'Approved' : 'Rejected'
+      );
       onOpenChange(false);
     },
-    onError: (err) => setError(normalizeError(err)),
+    onError: (err) => {
+      const msg = normalizeError(err);
+      setError(msg);
+      toast.error(msg, 'Review failed');
+    },
   });
 
   const proof = target?.proof;

@@ -8,6 +8,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { Send, CheckCircle2, Mail, MapPin, Clock, UploadCloud, X, AlertCircle } from 'lucide-react';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
+import { toast } from '@/lib/toast';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useAuth } from '@/context/AuthContext';
 import { api, normalizeError } from '@/lib/api';
@@ -88,6 +89,7 @@ export const ContactView: React.FC = () => {
 
     if (!isAuthenticated) {
       setErrorMsg('Please sign in or create an account to submit a custom order request.');
+      toast.info('Sign in to send a custom order request.', 'Account needed');
       return;
     }
 
@@ -97,7 +99,10 @@ export const ContactView: React.FC = () => {
       const description = `[Category: ${category}] Contact: ${fullName} (${email})\n\nDetails: ${notes.trim()}`;
       const primaryImage = inspirationImages[0]?.file;
       if (!primaryImage) {
-        setErrorMsg('Please upload at least one reference photo so we can understand your vision.');
+        const msg =
+          'Please upload at least one reference photo so we can understand your vision.';
+        setErrorMsg(msg);
+        toast.info(msg, 'Photo needed');
         setIsSubmitting(false);
         return;
       }
@@ -113,8 +118,11 @@ export const ContactView: React.FC = () => {
       setCategory('Cardigan');
       setNotes('');
       clearInspirationImages();
+      toast.success('We’ll review your request and send a quote.', 'Request sent');
     } catch (err: unknown) {
-      setErrorMsg(normalizeError(err));
+      const msg = normalizeError(err);
+      setErrorMsg(msg);
+      toast.error(msg, 'Couldn’t send request');
     } finally {
       setIsSubmitting(false);
     }

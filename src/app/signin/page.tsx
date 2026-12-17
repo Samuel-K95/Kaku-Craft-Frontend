@@ -8,6 +8,7 @@ import dynamic from 'next/dynamic';
 import { useAuth } from '@/context/AuthContext';
 import { LoadingSpinner, LoadingState } from '@/components/ui/LoadingSpinner';
 import { canAccessExpertDesk, isAdminUser, isExpertUser } from '@/lib/roles';
+import { toast } from '@/lib/toast';
 
 const SeededAccountsCard =
   process.env.NODE_ENV === 'development'
@@ -45,7 +46,7 @@ function SignInForm() {
       ? '/admin'
       : isExpertUser(user)
         ? '/expert'
-        : '/account';
+        : '/';
     if (next) {
       const needsAdmin = next.startsWith('/admin');
       const needsExpert = next.startsWith('/expert');
@@ -77,14 +78,16 @@ function SignInForm() {
     setLoading(false);
     if (!result.ok) {
       setError(result.error);
+      toast.error(result.error, 'Sign in failed');
       return;
     }
+    toast.success('Welcome back to the studio.', 'Signed in');
     const next = safeNextPath(searchParams.get('next'));
     const roleDefault = isAdminUser(result.user)
       ? '/admin'
       : isExpertUser(result.user)
         ? '/expert'
-        : '/account';
+        : '/';
 
     if (next) {
       const needsAdmin = next.startsWith('/admin');

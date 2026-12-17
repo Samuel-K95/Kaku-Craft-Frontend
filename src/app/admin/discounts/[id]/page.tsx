@@ -10,6 +10,7 @@ import { ConfirmDialog } from '@/components/admin/ConfirmDialog';
 import { DiscountForm, draftFromDiscount } from '@/components/admin/DiscountForm';
 import { LoadingSpinner, LoadingState } from '@/components/ui/LoadingSpinner';
 import { api, normalizeError } from '@/lib/api';
+import { toast } from '@/lib/toast';
 import {
   DISCOUNT_STATUS_LABELS,
   DISCOUNT_STATUS_STYLES,
@@ -32,16 +33,25 @@ export default function AdminEditDiscountPage() {
   const save = useMutation({
     mutationFn: (payload: DiscountPayload) =>
       api.patch<ApiDiscount>(`/discounts/items/${id}/`, payload),
-    onSuccess: () => invalidateDiscountQueries(queryClient),
+    onSuccess: () => {
+      invalidateDiscountQueries(queryClient);
+      toast.success('Sale changes saved.', 'Saved');
+    },
+    onError: (err) => toast.error(normalizeError(err), 'Couldn’t save sale'),
   });
 
   const remove = useMutation({
     mutationFn: () => api.delete(`/discounts/items/${id}/`),
     onSuccess: () => {
       invalidateDiscountQueries(queryClient);
+      toast.success('Sale deleted.', 'Deleted');
       router.push('/admin/discounts');
     },
-    onError: (err) => setDeleteError(normalizeError(err)),
+    onError: (err) => {
+      const msg = normalizeError(err);
+      setDeleteError(msg);
+      toast.error(msg, 'Couldn’t delete sale');
+    },
   });
 
   return (

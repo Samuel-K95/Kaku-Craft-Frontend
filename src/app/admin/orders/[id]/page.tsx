@@ -27,6 +27,7 @@ import { StatusBadge } from '@/components/admin/StatusBadge';
 import { adminCardClass, adminLabelClass } from '@/components/admin/formStyles';
 import { LoadingSpinner, LoadingState } from '@/components/ui/LoadingSpinner';
 import { api, normalizeError } from '@/lib/api';
+import { toast } from '@/lib/toast';
 import {
   CHANNEL_LABELS,
   ORDER_STEPS,
@@ -227,8 +228,13 @@ export default function AdminOrderDetailPage() {
       void queryClient.invalidateQueries({ queryKey: ['admin-order', id] });
       void queryClient.invalidateQueries({ queryKey: ['admin-orders'] });
       void queryClient.invalidateQueries({ queryKey: ['experts-workload'] });
+      toast.success('Order status updated.', 'Updated');
     },
-    onError: (err) => setActionError(normalizeError(err)),
+    onError: (err) => {
+      const msg = normalizeError(err);
+      setActionError(msg);
+      toast.error(msg, 'Status update failed');
+    },
   });
 
   const runAction = (action: OrderAction) => {

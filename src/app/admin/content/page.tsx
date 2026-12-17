@@ -12,6 +12,7 @@ import { ApiProduct } from '@/types/products';
 import { formatEtb } from '@/lib/money';
 import { CheckCircle2, AlertCircle, Plus, Trash2 } from 'lucide-react';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
+import { toast } from '@/lib/toast';
 
 const MAX_NEW_ARRIVALS = 4;
 
@@ -104,21 +105,40 @@ export default function AdminContentPage() {
       void queryClient.invalidateQueries({ queryKey: ['admin-faqs'] });
       setFaqDraft({ question: '', answer: '', keywords: '' });
       setErrorMsg('');
+      toast.success('FAQ entry added.', 'Saved');
     },
-    onError: (err: unknown) => setErrorMsg(normalizeError(err)),
+    onError: (err: unknown) => {
+      const msg = normalizeError(err);
+      setErrorMsg(msg);
+      toast.error(msg, 'Couldn’t add FAQ');
+    },
   });
 
   const faqToggleMutation = useMutation({
     mutationFn: (faq: ApiFAQEntry) =>
       api.patch<ApiFAQEntry>(`/cms/faqs/${faq.id}/`, { is_active: !faq.is_active }),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['admin-faqs'] }),
-    onError: (err: unknown) => setErrorMsg(normalizeError(err)),
+    onSuccess: (_data, faq) => {
+      void queryClient.invalidateQueries({ queryKey: ['admin-faqs'] });
+      toast.info(faq.is_active ? 'FAQ disabled.' : 'FAQ enabled.', 'Updated');
+    },
+    onError: (err: unknown) => {
+      const msg = normalizeError(err);
+      setErrorMsg(msg);
+      toast.error(msg, 'Couldn’t update FAQ');
+    },
   });
 
   const faqDeleteMutation = useMutation({
     mutationFn: (id: number) => api.delete(`/cms/faqs/${id}/`),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['admin-faqs'] }),
-    onError: (err: unknown) => setErrorMsg(normalizeError(err)),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['admin-faqs'] });
+      toast.success('FAQ entry deleted.', 'Deleted');
+    },
+    onError: (err: unknown) => {
+      const msg = normalizeError(err);
+      setErrorMsg(msg);
+      toast.error(msg, 'Couldn’t delete FAQ');
+    },
   });
 
   const products = serverProducts.map((p) => ({
@@ -198,10 +218,13 @@ export default function AdminContentPage() {
       setErrorMsg('');
       setStatusMsg('Homepage content updated successfully!');
       setTimeout(() => setStatusMsg(''), 3000);
+      toast.success('Homepage content updated.', 'Saved');
     },
     onError: (err: unknown) => {
       setStatusMsg('');
-      setErrorMsg(normalizeError(err));
+      const msg = normalizeError(err);
+      setErrorMsg(msg);
+      toast.error(msg, 'Couldn’t save content');
     },
   });
 

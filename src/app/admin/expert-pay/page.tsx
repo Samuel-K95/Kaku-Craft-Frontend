@@ -15,6 +15,7 @@ import { LoadingState } from '@/components/ui/LoadingSpinner';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { api, normalizeError } from '@/lib/api';
 import { orderNumber } from '@/lib/adminOrders';
+import { toast } from '@/lib/toast';
 import {
   EXPERT_PAYMENT_METHOD_LABELS,
   PAYOUT_STATUS_LABELS,
@@ -122,8 +123,13 @@ function ExpertPayLedger() {
       invalidateExpertPay(queryClient);
       setUndoIds(null);
       setSelected(new Set());
+      toast.info('Payout marked unpaid again.', 'Undone');
     },
-    onError: (err) => setActionError(normalizeError(err)),
+    onError: (err) => {
+      const msg = normalizeError(err);
+      setActionError(msg);
+      toast.error(msg, 'Couldn’t undo payout');
+    },
   });
 
   const toggleRow = (id: number, checked: boolean) => {

@@ -7,6 +7,7 @@ import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useAuth } from '@/context/AuthContext';
 import { api, normalizeError } from '@/lib/api';
+import { toast } from '@/lib/toast';
 import { ApiOrder } from '@/types/orders';
 import { ApiReview } from '@/types/reviews';
 
@@ -71,8 +72,13 @@ export const ProductReviews: React.FC<{
       setError('');
       setSubmitted(true);
       void queryClient.invalidateQueries({ queryKey: ['reviews', productId] });
+      toast.success('Your review is awaiting moderation.', 'Review submitted');
     },
-    onError: (err) => setError(normalizeError(err)),
+    onError: (err) => {
+      const msg = normalizeError(err);
+      setError(msg);
+      toast.error(msg, 'Couldn’t submit review');
+    },
   });
 
   return (

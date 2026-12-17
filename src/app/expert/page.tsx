@@ -9,6 +9,7 @@ import { LoadingSpinner, LoadingState } from '@/components/ui/LoadingSpinner';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useAuth } from '@/context/AuthContext';
 import { api, normalizeError } from '@/lib/api';
+import { toast } from '@/lib/toast';
 import { formatDateOnly } from '@/lib/dates';
 import { formatEtb } from '@/lib/money';
 import { isAdminUser } from '@/lib/roles';
@@ -91,9 +92,15 @@ export default function ExpertPage() {
       setPendingId(vars.id);
       setError('');
     },
-    onSuccess: () =>
-      void queryClient.invalidateQueries({ queryKey: ['expert-jobs'] }),
-    onError: (err) => setError(normalizeError(err)),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['expert-jobs'] });
+      toast.success('Production schedule saved.', 'Updated');
+    },
+    onError: (err) => {
+      const msg = normalizeError(err);
+      setError(msg);
+      toast.error(msg, 'Couldn’t update job');
+    },
     onSettled: () => setPendingId(null),
   });
 
@@ -103,9 +110,15 @@ export default function ExpertPage() {
       setPendingId(id);
       setError('');
     },
-    onSuccess: () =>
-      void queryClient.invalidateQueries({ queryKey: ['expert-jobs'] }),
-    onError: (err) => setError(normalizeError(err)),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['expert-jobs'] });
+      toast.success('Piece marked finished.', 'Completed');
+    },
+    onError: (err) => {
+      const msg = normalizeError(err);
+      setError(msg);
+      toast.error(msg, 'Couldn’t finish job');
+    },
     onSettled: () => setPendingId(null),
   });
 

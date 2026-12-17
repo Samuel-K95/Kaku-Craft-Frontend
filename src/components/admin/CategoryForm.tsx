@@ -11,6 +11,7 @@ import {
 } from '@/components/admin/formStyles';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { api, normalizeError } from '@/lib/api';
+import { toast } from '@/lib/toast';
 import type { ApiCategory } from '@/types/products';
 
 interface CategoryFormProps {
@@ -38,9 +39,14 @@ export const CategoryForm: React.FC<CategoryFormProps> = ({ category, onDone }) 
       void queryClient.invalidateQueries({ queryKey: ['categories'] });
       void queryClient.invalidateQueries({ queryKey: ['admin-products'] });
       void queryClient.invalidateQueries({ queryKey: ['products'] });
+      toast.success(category ? 'Category updated.' : 'Category created.', 'Saved');
       onDone();
     },
-    onError: (err) => setError(normalizeError(err)),
+    onError: (err) => {
+      const msg = normalizeError(err);
+      setError(msg);
+      toast.error(msg, 'Couldn’t save category');
+    },
   });
 
   return (

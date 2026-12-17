@@ -8,6 +8,7 @@ import dynamic from 'next/dynamic';
 import { useAuth } from '@/context/AuthContext';
 import { LoadingSpinner, LoadingState } from '@/components/ui/LoadingSpinner';
 import { canAccessExpertDesk, isAdminUser, isExpertUser } from '@/lib/roles';
+import { toast } from '@/lib/toast';
 
 const SeededAccountsCard =
   process.env.NODE_ENV === 'development'
@@ -46,7 +47,7 @@ function RegisterForm() {
       ? '/admin'
       : isExpertUser(user)
         ? '/expert'
-        : '/account';
+        : '/';
     if (nextPath) {
       const needsAdmin = nextPath.startsWith('/admin');
       const needsExpert = nextPath.startsWith('/expert');
@@ -69,6 +70,7 @@ function RegisterForm() {
     setError('');
     if (password !== confirm) {
       setError('Passwords do not match.');
+      toast.error('Passwords do not match.', 'Check your details');
       return;
     }
     setLoading(true);
@@ -76,13 +78,15 @@ function RegisterForm() {
     setLoading(false);
     if (!result.ok) {
       setError(result.error);
+      toast.error(result.error, 'Couldn’t create account');
       return;
     }
+    toast.success('Your studio account is ready.', 'Welcome');
     const roleDefault = isAdminUser(result.user)
       ? '/admin'
       : isExpertUser(result.user)
         ? '/expert'
-        : '/account';
+        : '/';
     if (nextPath) {
       const needsAdmin = nextPath.startsWith('/admin');
       const needsExpert = nextPath.startsWith('/expert');

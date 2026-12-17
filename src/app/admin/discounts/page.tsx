@@ -9,6 +9,7 @@ import { ConfirmDialog } from '@/components/admin/ConfirmDialog';
 import { useAdminCategoriesQuery } from '@/components/admin/ProductForm';
 import { LoadingSpinner, LoadingState } from '@/components/ui/LoadingSpinner';
 import { api, normalizeError } from '@/lib/api';
+import { toast } from '@/lib/toast';
 import {
   DISCOUNT_STATUS_LABELS,
   DISCOUNT_STATUS_STYLES,
@@ -61,14 +62,28 @@ export default function AdminDiscountsPage() {
   const toggleActive = useMutation({
     mutationFn: (d: ApiDiscount) =>
       api.patch<ApiDiscount>(`/discounts/items/${d.id}/`, { is_active: !d.is_active }),
-    onSuccess: () => invalidateDiscountQueries(queryClient),
-    onError: (err) => setActionError(normalizeError(err)),
+    onSuccess: (_data, d) => {
+      invalidateDiscountQueries(queryClient);
+      toast.info(d.is_active ? 'Sale paused.' : 'Sale resumed.', 'Updated');
+    },
+    onError: (err) => {
+      const msg = normalizeError(err);
+      setActionError(msg);
+      toast.error(msg, 'Couldn’t update sale');
+    },
   });
 
   const remove = useMutation({
     mutationFn: (id: number) => api.delete(`/discounts/items/${id}/`),
-    onSuccess: () => invalidateDiscountQueries(queryClient),
-    onError: (err) => setActionError(normalizeError(err)),
+    onSuccess: () => {
+      invalidateDiscountQueries(queryClient);
+      toast.success('Sale deleted.', 'Deleted');
+    },
+    onError: (err) => {
+      const msg = normalizeError(err);
+      setActionError(msg);
+      toast.error(msg, 'Couldn’t delete sale');
+    },
   });
 
   const describeScope = (d: ApiDiscount) => {

@@ -7,7 +7,8 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Bell, Check, CheckCheck, Clock, Package, Sparkles, X, MessageSquare, AlertCircle } from 'lucide-react';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { useAuth } from '@/context/AuthContext';
-import { api } from '@/lib/api';
+import { api, normalizeError } from '@/lib/api';
+import { toast } from '@/lib/toast';
 import { ApiNotification } from '@/types/notifications';
 
 function hrefForNotification(item: ApiNotification): string {
@@ -73,8 +74,10 @@ export const NotificationMenu: React.FC = () => {
   const markAllReadMutation = useMutation({
     mutationFn: () => api.post('/notifications/read-all/', {}),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      void queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      toast.success('All notifications marked read.', 'Cleared');
     },
+    onError: (err) => toast.error(normalizeError(err), 'Couldn’t update'),
   });
 
   // Close dropdown on click outside

@@ -20,6 +20,7 @@ import {
 } from '@/components/admin/formStyles';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { api, normalizeError } from '@/lib/api';
+import { toast } from '@/lib/toast';
 import {
   EXPERT_PAYMENT_METHOD_LABELS,
   EXPERT_PAYMENT_METHODS,
@@ -57,9 +58,14 @@ export function MarkExpertPaidDialog({
       }),
     onSuccess: () => {
       invalidateExpertPay(queryClient);
+      toast.success('Expert payout marked paid.', 'Paid');
       onOpenChange(false);
     },
-    onError: (err) => setError(normalizeError(err)),
+    onError: (err) => {
+      const msg = normalizeError(err);
+      setError(msg);
+      toast.error(msg, 'Couldn’t mark paid');
+    },
   });
 
   const count = target?.itemIds.length ?? 0;

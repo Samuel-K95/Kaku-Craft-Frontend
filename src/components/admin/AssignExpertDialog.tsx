@@ -19,6 +19,7 @@ import {
 } from '@/components/admin/formStyles';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { api, normalizeError } from '@/lib/api';
+import { toast } from '@/lib/toast';
 import { formatDateOnly } from '@/lib/dates';
 import { invalidateExpertPay } from '@/lib/expertPay';
 import { formatEtb } from '@/lib/money';
@@ -71,9 +72,14 @@ export function AssignExpertDialog({ item, experts, workloadById, onOpenChange }
     onSuccess: () => {
       invalidateExpertPay(queryClient);
       void queryClient.invalidateQueries({ queryKey: ['experts-workload'] });
+      toast.success('Expert assignment saved.', 'Assigned');
       onOpenChange(false);
     },
-    onError: (err) => setError(normalizeError(err)),
+    onError: (err) => {
+      const msg = normalizeError(err);
+      setError(msg);
+      toast.error(msg, 'Couldn’t assign expert');
+    },
   });
 
   const canSave = expertId !== null && feeValid && (changingExpert || !item?.assigned_expert || feeChanged);

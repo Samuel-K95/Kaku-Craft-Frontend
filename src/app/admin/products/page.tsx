@@ -13,14 +13,22 @@ import { formatPercent } from '@/components/shop/PriceTag';
 import { LoadingState } from '@/components/ui/LoadingSpinner';
 import { Pagination } from '@/components/ui/Pagination';
 import { api, normalizeError } from '@/lib/api';
+import { toast } from '@/lib/toast';
 import { isClothingCategory } from '@/lib/clothing';
 import { CLOTHING_SIZES, mapApiProduct } from '@/lib/adminProducts';
 import { ApiProductPage, PageSize } from '@/types/products';
 import { formatEtb } from '@/lib/money';
 
 type InnerTab = 'products' | 'categories';
+type ActiveFilter = 'all' | 'active' | 'inactive';
 
 const SEARCH_DEBOUNCE_MS = 300;
+
+const ACTIVE_FILTERS: { id: ActiveFilter; label: string }[] = [
+  { id: 'all', label: 'All' },
+  { id: 'active', label: 'Active' },
+  { id: 'inactive', label: 'Inactive' },
+];
 
 export default function AdminProductsPage() {
   return (
@@ -40,6 +48,7 @@ function AdminProductsStudio() {
     router.replace(next === 'categories' ? `${pathname}?tab=categories` : pathname, { scroll: false });
   const [searchDraft, setSearchDraft] = useState('');
   const [search, setSearch] = useState('');
+  const [activeFilter, setActiveFilter] = useState<ActiveFilter>('all');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState<PageSize>(10);
   const [confirmDelete, setConfirmDelete] = useState<{
@@ -68,10 +77,12 @@ function AdminProductsStudio() {
     error: productsErr,
     refetch: refetchProducts,
   } = useQuery({
-    queryKey: ['admin-products', { page, pageSize, search }],
+    queryKey: ['admin-products', { page, pageSize, search, activeFilter }],
     queryFn: async () => {
       const qs = new URLSearchParams({ page: String(page), page_size: String(pageSize) });
       if (search) qs.set('search', search);
+      if (activeFilter === 'active') qs.set('is_active', 'true');
+      if (activeFilter === 'inactive') qs.set('is_active', 'false');
       const data = await api.get<ApiProductPage>(`/products/items/?${qs.toString()}`);
       if (!data || !Array.isArray(data.results)) {
         throw new Error('Unexpected products response from API.');
@@ -110,14 +121,28 @@ function AdminProductsStudio() {
 
   const deleteProductMutation = useMutation({
     mutationFn: (slug: string) => api.delete(`/products/items/${slug}/`),
-    onSuccess: () => invalidateCatalog(),
-    onError: (err) => setActionError(normalizeError(err)),
+    onSuccess: () => {
+      invalidateCatalog();
+      toast.success('Product removed from the catalog.', 'Deleted');
+    },
+    onError: (err) => {
+      const msg = normalizeError(err);
+      setActionError(msg);
+      toast.error(msg, 'Couldn’t delete product');
+    },
   });
 
   const deleteCategoryMutation = useMutation({
     mutationFn: (slug: string) => api.delete(`/products/categories/${slug}/`),
-    onSuccess: () => invalidateCatalog(),
-    onError: (err) => setActionError(normalizeError(err)),
+    onSuccess: () => {
+      invalidateCatalog();
+      toast.success('Category deleted.', 'Deleted');
+    },
+    onError: (err) => {
+      const msg = normalizeError(err);
+      setActionError(msg);
+      toast.error(msg, 'Couldn’t delete category');
+    },
   });
 
   const listError =
@@ -188,6 +213,26 @@ function AdminProductsStudio() {
 
       {tab === 'products' && (
         <>
+          <div className="mb-4 inline-flex items-center gap-1.5 p-1.5 rounded-full bg-[#EFEBE4]/85 border border-[#EFEBE4]">
+            {ACTIVE_FILTERS.map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => {
+                  setActiveFilter(f.id);
+                  setPage(1);
+                }}
+                className={`px-4 py-2 rounded-full text-[10px] uppercase tracking-widest font-bold whitespace-nowrap transition-colors ${
+                  activeFilter === f.id
+                    ? 'bg-[#B85D43] text-white shadow-sm'
+                    : 'text-[#2C302E]/70 hover:bg-[#FDFBF7]'
+                }`}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+
           <div className="relative mb-6">
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#2C302E]/40" />
             <input
@@ -225,7 +270,13 @@ function AdminProductsStudio() {
                   {!productsLoading && !listError && products.length === 0 && (
                     <tr>
                       <td colSpan={6} className="px-6 py-8 text-sm text-[#2C302E]/50">
-                        {search ? `No products match “${search}”.` : 'No products found.'}
+                        {search
+                          ? `No products match “${search}”.`
+                          : activeFilter === 'active'
+                            ? 'No active products.'
+                            : activeFilter === 'inactive'
+                              ? 'No inactive products.'
+                              : 'No products found.'}
                       </td>
                     </tr>
                   )}

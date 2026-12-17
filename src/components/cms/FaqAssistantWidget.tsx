@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { MessageCircleQuestion, X, Send } from 'lucide-react';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { api, normalizeError } from '@/lib/api';
+import { toast } from '@/lib/toast';
 
 export const FaqAssistantWidget: React.FC = () => {
   const [open, setOpen] = useState(false);
@@ -25,7 +26,9 @@ export const FaqAssistantWidget: React.FC = () => {
       );
       setAnswer(res.answer || res.response || res.matched || 'No matching FAQ found.');
     } catch (err) {
-      setError(normalizeError(err));
+      const msg = normalizeError(err);
+      setError(msg);
+      toast.error(msg, 'FAQ assistant unavailable');
     } finally {
       setLoading(false);
     }

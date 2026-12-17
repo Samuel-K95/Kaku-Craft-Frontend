@@ -17,6 +17,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { DateTimePicker } from '@/components/ui/date-picker';
 import { LoadingSpinner, LoadingState } from '@/components/ui/LoadingSpinner';
 import { api, normalizeError } from '@/lib/api';
+import { toast } from '@/lib/toast';
 import { FALLBACK_PRODUCT_IMAGE } from '@/lib/adminProducts';
 import { formatEtb } from '@/lib/money';
 import type { ApiDiscount, DiscountPayload } from '@/types/discounts';
@@ -189,13 +190,17 @@ export const DiscountForm: React.FC<DiscountFormProps> = ({
     const problem = validate(draft);
     if (problem) {
       setError(problem);
+      toast.info(problem, 'Check the form');
       return;
     }
     setError('');
     try {
       await onSubmit(toPayload(draft));
+      toast.success('Sale details are saved.', 'Sale saved');
     } catch (err) {
-      setError(normalizeError(err));
+      const msg = normalizeError(err);
+      setError(msg);
+      toast.error(msg, 'Couldn’t save sale');
     }
   };
 

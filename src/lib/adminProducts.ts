@@ -23,6 +23,10 @@ export type ProductRow = {
   estimatedDays: number;
   status: string;
   active: boolean;
+  /** Optional TikTok video / profile URL (stored in social_links.tiktok). */
+  tiktokUrl: string;
+  /** Other social_links keys preserved on save. */
+  socialLinks: Record<string, string>;
   /** Read-only: set when a running sale lowers the shop price. */
   sale?: { price: number; percent: number };
 };
@@ -66,6 +70,8 @@ export const emptyProduct = (category?: AdminCategoryOption): ProductDraft => ({
   estimatedDays: 14,
   status: 'active',
   active: true,
+  tiktokUrl: '',
+  socialLinks: {},
   isNew: true,
 });
 
@@ -77,6 +83,15 @@ export function mapApiProduct(p: ApiProduct): ProductRow {
     : typeof p.stock_quantity === 'number'
       ? p.stock_quantity
       : 0;
+  const socialLinks =
+    p.social_links && typeof p.social_links === 'object' && !Array.isArray(p.social_links)
+      ? Object.fromEntries(
+          Object.entries(p.social_links).filter(
+            (entry): entry is [string, string] =>
+              typeof entry[0] === 'string' && typeof entry[1] === 'string' && entry[1].trim().length > 0
+          )
+        )
+      : {};
   return {
     id: String(p.id),
     slug: p.slug,
@@ -93,6 +108,8 @@ export function mapApiProduct(p: ApiProduct): ProductRow {
     estimatedDays: typeof p.production_days === 'number' ? p.production_days : 14,
     status: p.status || 'active',
     active: p.is_active && p.status !== 'archived',
+    tiktokUrl: socialLinks.tiktok || '',
+    socialLinks,
     sale:
       p.discount && p.sale_price
         ? { price: parseFloat(p.sale_price), percent: parseFloat(p.discount.percent) }
@@ -118,6 +135,10 @@ export function buildWritePayload(p: ProductDraft, categories: ApiCategory[]) {
       }))
     : [];
   const stock = clothing ? sumSizeStocks(p.sizeStocks) : Math.max(0, Math.floor(p.stock));
+  const social_links: Record<string, string> = { ...(p.socialLinks || {}) };
+  const tiktok = (p.tiktokUrl || '').trim();
+  if (tiktok) social_links.tiktok = tiktok;
+  else delete social_links.tiktok;
   return {
     name: p.name,
     category,
@@ -130,5 +151,6 @@ export function buildWritePayload(p: ProductDraft, categories: ApiCategory[]) {
     is_active: p.active,
     colors: p.colors || [],
     size_variants,
+    social_links,
   };
 }

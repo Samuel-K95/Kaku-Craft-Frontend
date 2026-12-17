@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
 import { LoadingState } from '@/components/ui/LoadingSpinner';
 import { api, normalizeError } from '@/lib/api';
+import { toast } from '@/lib/toast';
 import { ApiReview } from '@/types/reviews';
 
 export default function AdminReviewsPage() {
@@ -22,8 +23,17 @@ export default function AdminReviewsPage() {
         is_approved: vars.is_approved,
         is_flagged: vars.is_flagged,
       }),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['admin-reviews'] }),
-    onError: (err) => setError(normalizeError(err)),
+    onSuccess: (_data, vars) => {
+      void queryClient.invalidateQueries({ queryKey: ['admin-reviews'] });
+      if (vars.is_approved) toast.success('Review approved for the product page.', 'Approved');
+      else if (vars.is_flagged) toast.info('Review flagged.', 'Flagged');
+      else toast.info('Review updated.', 'Updated');
+    },
+    onError: (err) => {
+      const msg = normalizeError(err);
+      setError(msg);
+      toast.error(msg, 'Moderation failed');
+    },
   });
 
   return (

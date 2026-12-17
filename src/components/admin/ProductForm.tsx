@@ -9,6 +9,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { api, normalizeError } from '@/lib/api';
+import { toast } from '@/lib/toast';
 import { isClothingCategory } from '@/lib/clothing';
 import {
   AdminCategoryOption,
@@ -95,16 +96,30 @@ export const ProductForm: React.FC<ProductFormProps> = ({
     setFormError('');
     if (!draft.name.trim()) {
       setFormError('Give the product a name.');
+      toast.info('Give the product a name.', 'Missing name');
       return;
     }
     if (!draft.categoryId) {
       setFormError('Choose a category.');
+      toast.info('Choose a category.', 'Missing category');
+      return;
+    }
+    const tiktok = draft.tiktokUrl.trim();
+    if (tiktok && !/^https?:\/\//i.test(tiktok)) {
+      setFormError('TikTok link must start with http:// or https://.');
+      toast.info('TikTok link must start with http:// or https://.', 'Invalid link');
       return;
     }
     try {
       await onSubmit(draft, imageFile);
+      toast.success(
+        draft.isNew || !draft.slug ? 'Product created.' : 'Product changes saved.',
+        'Saved'
+      );
     } catch (err) {
-      setFormError(normalizeError(err));
+      const msg = normalizeError(err);
+      setFormError(msg);
+      toast.error(msg, 'Couldn’t save product');
     }
   };
 
@@ -336,6 +351,24 @@ export const ProductForm: React.FC<ProductFormProps> = ({
             <span className="text-xs font-mono text-[#52796F] truncate">{imageFile.name}</span>
           )}
         </div>
+      </div>
+
+      <div className="space-y-2">
+        <label className={adminLabelClass} htmlFor="product-tiktok">
+          TikTok video <span className="normal-case tracking-normal font-medium text-[#2C302E]/45">(optional)</span>
+        </label>
+        <input
+          id="product-tiktok"
+          type="url"
+          inputMode="url"
+          placeholder="https://www.tiktok.com/@studio/video/…"
+          className={adminInputClass}
+          value={draft.tiktokUrl}
+          onChange={(e) => setDraft({ ...draft, tiktokUrl: e.target.value })}
+        />
+        <p className="text-[11px] text-[#2C302E]/50 font-medium">
+          Paste a TikTok video link to show “See it in motion” on the product page. Leave blank to hide it.
+        </p>
       </div>
 
       <div className="flex flex-col-reverse sm:flex-row gap-3 pt-2">

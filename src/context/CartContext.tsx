@@ -12,6 +12,7 @@ import React, {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, normalizeError } from '@/lib/api';
 import { productUsesSizes } from '@/lib/clothing';
+import { toast } from '@/lib/toast';
 import { useAuth } from '@/context/AuthContext';
 import { ApiCart, ApiCartItem } from '@/types/orders';
 import { Product } from '@/types';
@@ -407,14 +408,18 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
         if (!failed.length) {
           setLastError('');
+          toast.success('Your guest bag was merged into this account.', 'Bag synced');
         } else {
-          setLastError(
+          const msg =
             lastMergeError ||
-              'Some bag items could not sync after sign-in. Please re-add them from the shop.'
-          );
+            'Some bag items could not sync after sign-in. Please re-add them from the shop.';
+          setLastError(msg);
+          toast.error(msg, 'Bag sync incomplete');
         }
       } catch (err) {
-        setLastError(normalizeError(err));
+        const msg = normalizeError(err);
+        setLastError(msg);
+        toast.error(msg, 'Bag sync failed');
       } finally {
         mergingRef.current = false;
         setMergePending(false);
@@ -433,7 +438,9 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setLastError('');
       const normalizedSize = (size || '').trim();
       if (productRequiresSize(product) && !normalizedSize) {
-        setLastError('Please select a size before adding to your bag.');
+        const msg = 'Please select a size before adding to your bag.';
+        setLastError(msg);
+        toast.info(msg, 'Size needed');
         return;
       }
       const numId = productApiId(product);
@@ -463,8 +470,16 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
           });
         }
         setIsCartOpen(true);
+        toast.success(
+          normalizedSize
+            ? `${product.name} · ${normalizedSize} is in your bag.`
+            : `${product.name} is in your bag.`,
+          'Added to bag'
+        );
       } catch (err) {
-        setLastError(normalizeError(err));
+        const msg = normalizeError(err);
+        setLastError(msg);
+        toast.error(msg, 'Couldn’t add to bag');
       }
     },
     [hasAuth, addMutation]
@@ -499,7 +514,9 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
           );
         }
       } catch (err) {
-        setLastError(normalizeError(err));
+        const msg = normalizeError(err);
+        setLastError(msg);
+        toast.error(msg, 'Bag update failed');
       }
     },
     [cartItems, hasAuth, deleteMutation, updateMutation]
@@ -521,8 +538,11 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
             prev.filter((i) => cartLineKey(i.product.id, i.size) !== key)
           );
         }
+        toast.info(`${item.product.name} removed from your bag.`, 'Removed');
       } catch (err) {
-        setLastError(normalizeError(err));
+        const msg = normalizeError(err);
+        setLastError(msg);
+        toast.error(msg, 'Couldn’t remove item');
       }
     },
     [cartItems, hasAuth, deleteMutation]

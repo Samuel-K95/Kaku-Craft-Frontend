@@ -31,6 +31,18 @@ export const TIKTOK_SPOTLIGHT_CLIPS: TikTokSpotlightClip[] = [
   },
 ];
 
+/** Pull a numeric video id from common TikTok URL shapes; null for short links / profiles. */
+export function parseTikTokVideoId(url: string): string | null {
+  const raw = (url || '').trim();
+  if (!raw) return null;
+  const fromPath = raw.match(/\/video\/(\d+)/);
+  if (fromPath?.[1]) return fromPath[1];
+  const fromQuery = raw.match(/[?&](?:item_id|id)=(\d+)/i);
+  if (fromQuery?.[1]) return fromQuery[1];
+  if (/^\d{10,}$/.test(raw)) return raw;
+  return null;
+}
+
 /** Official TikTok player (not legacy embed/v2 — that often only shows “Watch on TikTok”). */
 export function tiktokEmbedSrc(
   videoId: string,

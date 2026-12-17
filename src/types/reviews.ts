@@ -6,6 +6,8 @@ export interface ApiWishlistItem {
     name: string;
     slug: string;
     price: string | number;
+    sale_price?: string | number | null;
+    discount?: { percent?: string | number } | null;
     images?: { image: string; is_primary: boolean }[];
   };
   created_at: string;

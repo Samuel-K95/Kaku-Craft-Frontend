@@ -17,6 +17,7 @@ import {
 import { PriceTag, SaleBadge, isOnSale, saleEndsLabel } from '@/components/shop/PriceTag';
 import { WishlistButton } from '@/components/shop/WishlistButton';
 import { ProductReviews } from '@/components/shop/ProductReviews';
+import { parseTikTokVideoId, tiktokEmbedSrc } from '@/data/tiktokSpotlight';
 
 interface ProductDetailClientProps {
   product: Product;
@@ -329,29 +330,64 @@ export default function ProductDetailClient({ product, relatedProducts }: Produc
           </div>
         </div>
 
-        {/* MIDDLE SECTION: TikTok / Social Proof Mock */}
-        <div className="py-16 border-y border-[#2C302E]/10 my-20">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-12 items-center">
-            <div className="space-y-6">
-              <h2 className="font-serif text-3xl text-[#2C302E]">See It In Motion.</h2>
-              <p className="text-sm text-[#2C302E]/70 max-w-md leading-relaxed font-medium">
-                Watch how we make this item in our Addis Ababa studio. From sourcing the wool to the final stitch.
-              </p>
-              <button className="flex items-center space-x-2 text-xs font-bold uppercase tracking-widest text-[#B85D43] hover:text-[#2C302E] transition-colors">
-                <PlayCircle className="w-5 h-5" />
-                <span>Watch on TikTok</span>
-              </button>
-            </div>
-            <div className="relative w-full aspect-[16/9] md:aspect-video bg-[#EFEBE4] rounded-3xl overflow-hidden group cursor-pointer border border-[#2C302E]/5 shadow-sm">
-              <Image src={product.image} alt="Video Thumbnail" fill className="object-cover opacity-80 group-hover:scale-105 transition-transform duration-700" />
-              <div className="absolute inset-0 flex items-center justify-center bg-black/10 group-hover:bg-black/20 transition-colors">
-                <div className="w-16 h-16 bg-white/90 backdrop-blur-md rounded-full flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform">
-                  <PlayCircle className="w-8 h-8 text-[#2C302E]" />
-                </div>
+        {product.videoUrl ? (
+          <div className="py-16 border-y border-[#2C302E]/10 my-20">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-12 items-center">
+              <div className="space-y-6">
+                <h2 className="font-serif text-3xl text-[#2C302E]">See It In Motion.</h2>
+                <p className="text-sm text-[#2C302E]/70 max-w-md leading-relaxed font-medium">
+                  Watch this piece in motion — studio clips from Addis Ababa, from yarn to the final stitch.
+                </p>
+                <a
+                  href={product.videoUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center space-x-2 text-xs font-bold uppercase tracking-widest text-[#B85D43] hover:text-[#2C302E] transition-colors"
+                >
+                  <PlayCircle className="w-5 h-5" />
+                  <span>Watch on TikTok</span>
+                </a>
               </div>
+              {(() => {
+                const videoId = parseTikTokVideoId(product.videoUrl);
+                if (videoId) {
+                  return (
+                    <div className="relative w-full aspect-[9/16] max-h-[520px] md:aspect-[9/16] bg-[#EFEBE4] rounded-3xl overflow-hidden border border-[#2C302E]/5 shadow-sm">
+                      <iframe
+                        src={tiktokEmbedSrc(videoId, { autoplay: false })}
+                        title={`${product.name} on TikTok`}
+                        className="absolute inset-0 h-full w-full"
+                        allow="encrypted-media; fullscreen; picture-in-picture"
+                        allowFullScreen
+                        loading="lazy"
+                      />
+                    </div>
+                  );
+                }
+                return (
+                  <a
+                    href={product.videoUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="relative w-full aspect-[16/9] md:aspect-video bg-[#EFEBE4] rounded-3xl overflow-hidden group border border-[#2C302E]/5 shadow-sm block"
+                  >
+                    <Image
+                      src={product.image}
+                      alt={`${product.name} TikTok`}
+                      fill
+                      className="object-cover opacity-80 group-hover:scale-105 transition-transform duration-700"
+                    />
+                    <div className="absolute inset-0 flex items-center justify-center bg-black/10 group-hover:bg-black/20 transition-colors">
+                      <div className="w-16 h-16 bg-white/90 backdrop-blur-md rounded-full flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform">
+                        <PlayCircle className="w-8 h-8 text-[#2C302E]" />
+                      </div>
+                    </div>
+                  </a>
+                );
+              })()}
             </div>
           </div>
-        </div>
+        ) : null}
 
         <ProductReviews productId={product.id} apiId={product.apiId} />
 

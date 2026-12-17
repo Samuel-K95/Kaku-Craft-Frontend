@@ -58,6 +58,8 @@ body {
   color: var(--foreground);
   /* Next font vars (--font-sans / --font-serif / --font-mono) from layout.tsx */
   font-family: var(--font-sans), system-ui, sans-serif;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--terracotta) 55%, var(--sand)) var(--clay);
 }
 
 @layer base {
@@ -69,6 +71,30 @@ body {
   button:disabled,
   [role="button"][aria-disabled="true"] {
     cursor: not-allowed;
+  }
+
+  *::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: var(--clay);
+    border-radius: 999px;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background: color-mix(in srgb, var(--terracotta) 55%, var(--sand));
+    border-radius: 999px;
+    border: 2px solid var(--clay);
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background: var(--terracotta);
+  }
+
+  *::-webkit-scrollbar-corner {
+    background: transparent;
   }
 }
 
