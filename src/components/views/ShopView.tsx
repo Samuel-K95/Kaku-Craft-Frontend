@@ -3,26 +3,41 @@
 // ============================================================================
 'use client';
 
-import React, { useEffect, useMemo, useState, useTransition } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Search, SlidersHorizontal, X } from 'lucide-react';
 import { Product } from '@/types';
+import { PageSize } from '@/types/products';
 import { ProductCard } from '@/components/ui/ProductCard';
-import { isClothingCategory } from '@/lib/clothing';
-import {
-  AvailabilityFilter,
-  isInStock,
-} from '@/lib/stock';
-import {
-  buildPricePresets,
-  formatEtb,
-  getPriceBounds,
-} from '@/lib/money';
+import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
+import { Pagination } from '@/components/ui/Pagination';
+import { AvailabilityFilter } from '@/lib/stock';
+import { buildPricePresets, formatEtb } from '@/lib/money';
+
+/** Server-side catalog filters (page resets to 1 whenever these change). */
+export interface ShopFilters {
+  category: string;
+  search: string;
+  availability: AvailabilityFilter;
+  size: string | null;
+  color: string | null;
+  minPrice: number | null;
+  maxPrice: number | null;
+}
 
 interface ShopViewProps {
   products: Product[];
+  count: number;
+  page: number;
+  pageSize: PageSize;
+  totalPages: number;
+  facets: { priceMin: number; priceMax: number; colors: string[] };
+  filters: ShopFilters;
+  /** True while a new page / filter result is loading (previous grid stays visible). */
+  isUpdating?: boolean;
   categories?: { id: string; label: string }[];
-  initialSearch?: string;
-  initialCategory?: string;
+  onFiltersChange: (patch: Partial<ShopFilters>) => void;
+  onPageChange: (page: number) => void;
+  onPageSizeChange: (size: PageSize) => void;
   onAddToCart: (product: Product, size?: string) => void;
   onSelectProduct: (product: Product) => void;
 }
@@ -44,151 +59,122 @@ const DEFAULT_CATEGORIES: { id: string; label: string }[] = [
 
 const SIZE_OPTIONS = ['Medium', 'Large', 'XL', 'XXL'] as const;
 
-const COLOR_NAME_MAP: Record<string, string[]> = {
-  terracotta: ['#B85D43'],
-  rust: ['#B85D43'],
-  brick: ['#B85D43'],
-  red: ['#B85D43'],
-  sage: ['#52796F', '#A3B19B', '#CCD5AE'],
-  green: ['#52796F', '#A3B19B', '#CCD5AE'],
-  olive: ['#52796F', '#2C302E'],
-  moss: ['#A3B19B'],
-  ochre: ['#D4A373', '#C2B8A3'],
-  camel: ['#D4A373'],
-  tan: ['#D4A373'],
-  gold: ['#D4A373'],
-  sand: ['#C2B8A3', '#D4A373'],
-  beige: ['#C2B8A3', '#D4A373'],
-  oatmeal: ['#C2B8A3', '#EFEBE4'],
-  cream: ['#FDFBF7', '#EFEBE4'],
-  white: ['#FDFBF7', '#EFEBE4'],
-  ivory: ['#FDFBF7', '#EFEBE4'],
-  charcoal: ['#2C302E'],
-  black: ['#2C302E'],
-  dark: ['#2C302E'],
-  blush: ['#E78EA9'],
-  pink: ['#E78EA9'],
-  rose: ['#E78EA9'],
-};
+/** Typing and slider drags settle before hitting the API. */
+const INPUT_DEBOUNCE_MS = 300;
+
+const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
 
 export const ShopView: React.FC<ShopViewProps> = ({
   products,
+  count,
+  page,
+  pageSize,
+  totalPages,
+  facets,
+  filters,
+  isUpdating = false,
   categories,
-  initialSearch,
-  initialCategory,
+  onFiltersChange,
+  onPageChange,
+  onPageSizeChange,
   onAddToCart,
   onSelectProduct,
 }) => {
   const categoryList = categories && categories.length > 0 ? categories : DEFAULT_CATEGORIES;
-  const [selectedCategory, setSelectedCategory] = useState<string>(initialCategory || 'all');
-  const [searchQuery, setSearchQuery] = useState<string>(initialSearch || '');
-  const [selectedSize, setSelectedSize] = useState<string | null>(null);
-  const [selectedColor, setSelectedColor] = useState<string | null>(null);
-  const [pricePresetId, setPricePresetId] = useState<string>('all');
-  const [availability, setAvailability] = useState<AvailabilityFilter>('all');
-  const [isPending, startTransition] = useTransition();
+  const [searchDraft, setSearchDraft] = useState(filters.search);
+  const [priceDraft, setPriceDraft] = useState<{ min: number; max: number } | null>(null);
+  const gridTopRef = useRef<HTMLDivElement>(null);
 
   const priceBounds = useMemo(
-    () => getPriceBounds(products.map((p) => p.price)),
-    [products]
+    () => ({ min: facets.priceMin, max: Math.max(facets.priceMax, facets.priceMin) }),
+    [facets.priceMin, facets.priceMax]
   );
-
-  // Init from live bounds — starting at 0/0 filters out every product on SSR/first paint.
-  const [rangeMin, setRangeMin] = useState(priceBounds.min);
-  const [rangeMax, setRangeMax] = useState(priceBounds.max);
-
   const pricePresets = useMemo(() => buildPricePresets(priceBounds), [priceBounds]);
 
+  const committedMin = filters.minPrice ?? priceBounds.min;
+  const committedMax = filters.maxPrice ?? priceBounds.max;
+  const rangeMin = clamp(priceDraft?.min ?? committedMin, priceBounds.min, priceBounds.max);
+  const rangeMax = clamp(priceDraft?.max ?? committedMax, priceBounds.min, priceBounds.max);
+  const pricePresetId =
+    pricePresets.find((p) => p.min === rangeMin && p.max === rangeMax)?.id ?? 'custom';
+
+  // A bound sitting at the catalog edge means "no limit" on that side.
+  const priceFilterFor = useCallback(
+    (min: number, max: number) => ({
+      minPrice: min > priceBounds.min ? min : null,
+      maxPrice: max < priceBounds.max ? max : null,
+    }),
+    [priceBounds]
+  );
+
+  // Search: debounce keystrokes into the server query.
   useEffect(() => {
-    setRangeMin(priceBounds.min);
-    setRangeMax(priceBounds.max);
-    setPricePresetId('all');
-  }, [priceBounds.min, priceBounds.max]);
+    if (searchDraft.trim() === filters.search.trim()) return;
+    const timer = setTimeout(() => onFiltersChange({ search: searchDraft }), INPUT_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [searchDraft, filters.search, onFiltersChange]);
+
+  // Price slider: commit once dragging settles.
+  useEffect(() => {
+    if (!priceDraft) return;
+    const timer = setTimeout(() => {
+      onFiltersChange(priceFilterFor(priceDraft.min, priceDraft.max));
+      setPriceDraft(null);
+    }, INPUT_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [priceDraft, priceFilterFor, onFiltersChange]);
 
   const activeFilterCount = [
-    selectedSize,
-    selectedColor,
-    availability !== 'all',
-    pricePresetId !== 'all' ||
-      rangeMin > priceBounds.min ||
-      rangeMax < priceBounds.max,
+    filters.size,
+    filters.color,
+    filters.availability !== 'all',
+    filters.minPrice != null || filters.maxPrice != null,
   ].filter(Boolean).length;
 
-  const filteredProducts = products.filter((p) => {
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase().trim();
-      const matchingHexes = COLOR_NAME_MAP[q] || [];
-      const hasMatchingColor = p.colorway && p.colorway.some((c) => matchingHexes.includes(c));
-
-      const matches =
-        hasMatchingColor ||
-        p.name.toLowerCase().includes(q) ||
-        p.description.toLowerCase().includes(q) ||
-        p.category.toLowerCase().includes(q) ||
-        (p.yarnType && p.yarnType.toLowerCase().includes(q)) ||
-        (p.tag && p.tag.toLowerCase().includes(q)) ||
-        (p.dimensions && p.dimensions.toLowerCase().includes(q));
-      if (!matches) return false;
-    }
-
-    if (selectedCategory !== 'all' && p.category !== selectedCategory) return false;
-    if (selectedColor && !p.colorway.includes(selectedColor)) return false;
-    if (p.price < rangeMin || p.price > rangeMax) return false;
-    if (availability === 'in_stock' && !isInStock(p)) return false;
-    if (availability === 'pre_order' && isInStock(p)) return false;
-
-    if (selectedSize) {
-      // Size filter only applies to clothing; bags/dolls/etc. stay visible.
-      if (!isClothingCategory(p.category)) return true;
-      const variants = p.sizeVariants || [];
-      if (variants.length === 0) {
-        if (p.dimensions && p.dimensions.toLowerCase().includes(selectedSize.toLowerCase())) {
-          // allow dimension string match
-        } else {
-          return false;
-        }
-      } else {
-        const match = variants.find((v) => v.size === selectedSize);
-        if (!match || match.stock <= 0) return false;
-      }
-    }
-
-    return true;
-  });
-
   const clearFilters = () => {
-    setSelectedSize(null);
-    setSelectedColor(null);
-    setPricePresetId('all');
-    setRangeMin(priceBounds.min);
-    setRangeMax(priceBounds.max);
-    setAvailability('all');
+    setPriceDraft(null);
+    onFiltersChange({
+      size: null,
+      color: null,
+      availability: 'all',
+      minPrice: null,
+      maxPrice: null,
+    });
+  };
+
+  const clearSearch = () => {
+    setSearchDraft('');
+    onFiltersChange({ search: '' });
   };
 
   const applyPreset = (id: string) => {
     const preset = pricePresets.find((p) => p.id === id);
     if (!preset) return;
-    setPricePresetId(id);
-    setRangeMin(preset.min);
-    setRangeMax(preset.max);
+    setPriceDraft(null);
+    onFiltersChange(priceFilterFor(preset.min, preset.max));
   };
 
   const handleRangeMinChange = (value: number) => {
-    const next = Math.min(value, rangeMax);
-    setRangeMin(next);
-    setPricePresetId('custom');
+    setPriceDraft({ min: Math.min(value, rangeMax), max: rangeMax });
   };
 
   const handleRangeMaxChange = (value: number) => {
-    const next = Math.max(value, rangeMin);
-    setRangeMax(next);
-    setPricePresetId('custom');
+    setPriceDraft({ min: rangeMin, max: Math.max(value, rangeMin) });
   };
 
   const handleCategoryChange = (catId: string) => {
-    startTransition(() => {
-      setSelectedCategory(catId);
-    });
+    setPriceDraft(null);
+    onFiltersChange({ category: catId });
+  };
+
+  const goToPage = (next: number) => {
+    onPageChange(next);
+    gridTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const changePageSize = (size: PageSize) => {
+    onPageSizeChange(size);
+    gridTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   const scrollContainerRef = React.useRef<HTMLDivElement>(null);
@@ -206,7 +192,7 @@ export const ShopView: React.FC<ShopViewProps> = ({
   const maxPct = ((rangeMax - priceBounds.min) / rangeSpan) * 100;
 
   return (
-    <main className="relative min-h-screen py-10 sm:py-14 md:py-16 px-3 sm:px-4 md:px-8 lg:px-12 bg-[#FDFBF7]/70 backdrop-blur-sm text-[#2C302E] overflow-x-hidden">
+    <main className="relative min-h-screen py-10 sm:py-14 md:py-16 px-3 sm:px-4 md:px-8 lg:px-12 bg-[#FDFBF7]/70 backdrop-blur-sm text-[#2C302E] overflow-x-clip">
       <div className="w-full max-w-7xl mx-auto relative z-10">
         <div className="text-center max-w-3xl mx-auto mb-8 sm:mb-12 space-y-3 sm:space-y-4">
           <div className="inline-flex items-center space-x-2 text-[10px] sm:text-xs uppercase font-bold tracking-[0.3em] text-[#D4A373] bg-[#EFEBE4]/80 backdrop-blur-md px-4 sm:px-5 py-2 rounded-full border border-[#EFEBE4]">
@@ -227,15 +213,15 @@ export const ShopView: React.FC<ShopViewProps> = ({
             <Search className="w-4 h-4 text-[#D4A373] absolute left-4 pointer-events-none" />
             <input
               type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              value={searchDraft}
+              onChange={(e) => setSearchDraft(e.target.value)}
               placeholder="Search wool, doll, cardigan, color…"
               className="w-full bg-[#EFEBE4]/70 border border-[#EFEBE4] focus:border-[#B85D43]/40 rounded-full pl-11 pr-10 py-3 text-xs text-[#2C302E] placeholder-[#2C302E]/40 outline-none backdrop-blur-sm transition-all"
             />
-            {searchQuery && (
+            {searchDraft && (
               <button
                 type="button"
-                onClick={() => setSearchQuery('')}
+                onClick={clearSearch}
                 className="absolute right-3 p-1 text-[#2C302E]/40 hover:text-[#2C302E] rounded-full"
                 title="Clear search"
               >
@@ -243,16 +229,16 @@ export const ShopView: React.FC<ShopViewProps> = ({
               </button>
             )}
           </div>
-          {searchQuery && (
+          {filters.search && (
             <div className="mt-2.5 text-center flex items-center justify-center gap-2 text-[11px] text-[#2C302E]/60">
               <span>
-                Found <strong className="text-[#2C302E]">{filteredProducts.length}</strong> result
-                {filteredProducts.length === 1 ? '' : 's'} for &ldquo;{searchQuery}&rdquo;
+                Found <strong className="text-[#2C302E]">{count}</strong> result
+                {count === 1 ? '' : 's'} for &ldquo;{filters.search}&rdquo;
               </span>
               <span>•</span>
               <button
                 type="button"
-                onClick={() => setSearchQuery('')}
+                onClick={clearSearch}
                 className="text-[#B85D43] font-semibold underline underline-offset-2 hover:opacity-80"
               >
                 Clear
@@ -277,7 +263,7 @@ export const ShopView: React.FC<ShopViewProps> = ({
           >
             <div className="inline-flex items-center space-x-1.5 sm:space-x-2 p-1.5 rounded-full bg-[#EFEBE4]/85 border border-[#EFEBE4] backdrop-blur-lg shadow-sm shrink-0 min-w-max mx-auto">
               {categoryList.map((cat) => {
-                const isActive = selectedCategory === cat.id;
+                const isActive = filters.category === cat.id;
                 return (
                   <button
                     key={cat.id}
@@ -305,16 +291,16 @@ export const ShopView: React.FC<ShopViewProps> = ({
           </button>
         </div>
 
-        <div className="flex flex-col lg:flex-row gap-6 sm:gap-10 lg:gap-12">
+        <div ref={gridTopRef} className="scroll-mt-28 flex flex-col lg:flex-row gap-6 sm:gap-10 lg:gap-12">
           <aside className="w-full lg:w-[280px] flex-shrink-0">
-            <div className="lg:sticky lg:top-24 border border-[#E8E2D9] bg-[#FDFBF7]/90 backdrop-blur-md rounded-2xl lg:rounded-none overflow-hidden">
+            <div className="lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto overscroll-contain border border-[#E8E2D9] bg-[#FDFBF7]/90 backdrop-blur-md rounded-2xl lg:rounded-none overflow-hidden">
               <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-[#E8E2D9]">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <SlidersHorizontal className="w-4 h-4 text-[#B85D43] shrink-0" />
                   <div className="min-w-0">
                     <p className="font-serif text-xl leading-none text-[#2C302E]">Refine</p>
                     <p className="text-[10px] uppercase tracking-[0.18em] font-bold text-[#2C302E]/45 mt-1">
-                      {filteredProducts.length} of {products.length} pieces
+                      {count} {count === 1 ? 'piece' : 'pieces'}
                     </p>
                   </div>
                 </div>
@@ -342,12 +328,12 @@ export const ShopView: React.FC<ShopViewProps> = ({
                         ['pre_order', 'Pre-order'],
                       ] as const
                     ).map(([value, label]) => {
-                      const active = availability === value;
+                      const active = filters.availability === value;
                       return (
                         <button
                           key={value}
                           type="button"
-                          onClick={() => setAvailability(value)}
+                          onClick={() => onFiltersChange({ availability: value })}
                           className={`w-full flex items-center justify-between px-3 py-2.5 text-left text-xs font-semibold transition-colors border ${
                             active
                               ? 'border-[#2C302E] bg-[#2C302E] text-white'
@@ -436,13 +422,13 @@ export const ShopView: React.FC<ShopViewProps> = ({
                   </h4>
                   <div className="grid grid-cols-4 gap-1.5">
                     {SIZE_OPTIONS.map((size) => {
-                      const active = selectedSize === size;
+                      const active = filters.size === size;
                       const short = size === 'Medium' ? 'M' : size === 'Large' ? 'L' : size;
                       return (
                         <button
                           key={size}
                           type="button"
-                          onClick={() => setSelectedSize(active ? null : size)}
+                          onClick={() => onFiltersChange({ size: active ? null : size })}
                           className={`h-10 text-[11px] font-bold border transition-colors ${
                             active
                               ? 'bg-[#2C302E] text-white border-[#2C302E]'
@@ -458,21 +444,19 @@ export const ShopView: React.FC<ShopViewProps> = ({
                   </div>
                 </section>
 
-                {products.some((p) => (p.colorway || []).length > 0) && (
+                {facets.colors.length > 0 && (
                   <section className="px-5 py-5">
                     <h4 className="text-[10px] uppercase font-bold tracking-[0.22em] text-[#2C302E]/55 mb-3">
                       Color
                     </h4>
                     <div className="flex flex-wrap gap-2.5">
-                      {Array.from(
-                        new Set(products.flatMap((p) => p.colorway || []))
-                      ).map((color) => {
-                        const active = selectedColor === color;
+                      {facets.colors.map((color) => {
+                        const active = filters.color === color;
                         return (
                           <button
                             key={color}
                             type="button"
-                            onClick={() => setSelectedColor(active ? null : color)}
+                            onClick={() => onFiltersChange({ color: active ? null : color })}
                             className={`w-7 h-7 rounded-full border transition-transform ${
                               active
                                 ? 'ring-2 ring-offset-2 ring-[#B85D43] scale-110'
@@ -492,24 +476,55 @@ export const ShopView: React.FC<ShopViewProps> = ({
           </aside>
 
           <div className="flex-1 min-w-0">
-            {filteredProducts.length > 0 ? (
-              <div
-                className={`grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-6 transition-opacity duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
-                  isPending ? 'opacity-40' : 'opacity-100'
-                }`}
-              >
-                {filteredProducts.map((product, idx) => (
-                  <ProductCard
-                    key={product.id}
-                    product={product}
-                    index={idx}
-                    onAddToCart={onAddToCart}
-                    onSelectProduct={onSelectProduct}
-                  />
-                ))}
-              </div>
+            {products.length > 0 ? (
+              <>
+                <div className="relative" aria-busy={isUpdating}>
+                  {isUpdating && (
+                    <div className="pointer-events-none absolute inset-0 z-10 flex items-start justify-center pt-16">
+                      <LoadingSpinner size="lg" />
+                    </div>
+                  )}
+                  <div
+                    className={`grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-6 transition-opacity duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                      isUpdating ? 'opacity-40' : 'opacity-100'
+                    }`}
+                  >
+                    {products.map((product, idx) => (
+                      <ProductCard
+                        key={product.id}
+                        product={product}
+                        index={(page - 1) * pageSize + idx}
+                        onAddToCart={onAddToCart}
+                        onSelectProduct={onSelectProduct}
+                      />
+                    ))}
+                  </div>
+                </div>
+
+                <Pagination
+                  className="mt-10 pt-6 border-t border-[#E8E2D9]"
+                  page={page}
+                  totalPages={totalPages}
+                  count={count}
+                  pageSize={pageSize}
+                  onPageChange={goToPage}
+                  onPageSizeChange={changePageSize}
+                  busy={isUpdating}
+                  itemLabel={count === 1 ? 'piece' : 'pieces'}
+                />
+              </>
             ) : (
-              <div className="flex flex-col items-center justify-center py-20 text-center border border-dashed border-[#E8E2D9]">
+              <div
+                className={`relative flex flex-col items-center justify-center py-20 text-center border border-dashed border-[#E8E2D9] transition-opacity ${
+                  isUpdating ? 'opacity-40' : ''
+                }`}
+                aria-busy={isUpdating}
+              >
+                {isUpdating && (
+                  <div className="absolute inset-0 flex items-center justify-center">
+                    <LoadingSpinner size="lg" />
+                  </div>
+                )}
                 <p className="font-serif text-2xl text-[#2C302E]">No items match these filters.</p>
                 <p className="text-sm font-medium text-[#2C302E]/60 mt-2">
                   Try widening the price range or clearing size and color.
@@ -517,9 +532,17 @@ export const ShopView: React.FC<ShopViewProps> = ({
                 <button
                   type="button"
                   onClick={() => {
-                    setSelectedCategory('all');
-                    clearFilters();
-                    setSearchQuery('');
+                    setSearchDraft('');
+                    setPriceDraft(null);
+                    onFiltersChange({
+                      category: 'all',
+                      search: '',
+                      size: null,
+                      color: null,
+                      availability: 'all',
+                      minPrice: null,
+                      maxPrice: null,
+                    });
                   }}
                   className="mt-6 px-6 py-2.5 bg-[#B85D43] text-white font-bold text-xs uppercase tracking-widest"
                 >

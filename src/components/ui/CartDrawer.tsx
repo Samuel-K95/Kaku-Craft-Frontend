@@ -12,6 +12,7 @@ import {
   isInStock,
 } from '@/lib/stock';
 import { formatEtb } from '@/lib/money';
+import { PriceTag, formatPercent, isOnSale } from '@/components/shop/PriceTag';
 import { useAuth } from '@/context/AuthContext';
 
 interface CartItem {
@@ -43,6 +44,11 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 }) => {
   const { isAuthenticated, isLoading: authLoading } = useAuth();
   const subtotal = items.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
+  const savings = items.reduce(
+    (sum, item) =>
+      sum + ((item.product.originalPrice ?? item.product.price) - item.product.price) * item.quantity,
+    0
+  );
   // The signature Kaku Craft 50% deposit rule
   const depositRequired = subtotal * 0.5;
   const needsSignIn = !authLoading && !isAuthenticated;
@@ -155,9 +161,14 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                         <Plus className="w-3 h-3" />
                       </button>
                     </div>
-                    <p className="font-mono font-bold text-[#2C302E]">
-                      {formatEtb(item.product.price * item.quantity)}
-                    </p>
+                    <div className="flex flex-col items-end gap-1">
+                      <PriceTag product={item.product} quantity={item.quantity} size="md" />
+                      {item.product.discount && isOnSale(item.product) && (
+                        <span className="text-[10px] font-bold uppercase tracking-widest text-[#B85D43]">
+                          Sale −{formatPercent(item.product.discount.percent)}
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </div>
               </div>
@@ -169,6 +180,12 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
         {items.length > 0 && (
           <div className="p-6 bg-[#EFEBE4]/50 border-t border-[#EFEBE4] space-y-6">
             <div className="space-y-3 font-mono text-sm text-[#2C302E] font-medium">
+              {savings > 0 && (
+                <div className="flex justify-between text-[#B85D43]">
+                  <span className="font-bold">Sale savings</span>
+                  <span className="font-bold">−{formatEtb(savings)}</span>
+                </div>
+              )}
               <div className="flex justify-between">
                 <span className="text-[#2C302E]/80 font-bold">Total</span>
                 <span className="font-bold">{formatEtb(Number(subtotal))}</span>

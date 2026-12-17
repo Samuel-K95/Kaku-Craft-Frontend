@@ -22,6 +22,13 @@ export interface ProductSizeVariant {
   stock: number;
 }
 
+export interface ProductDiscount {
+  percent: number;
+  name: string;
+  /** ISO end of the sale; empty when unknown (e.g. server cart lines). */
+  endsAt: string;
+}
+
 export interface Product {
   /** Route key: prefer slug; mock catalog may use string ids. */
   id: string;
@@ -29,7 +36,11 @@ export interface Product {
   apiId?: number;
   name: string;
   category: Exclude<ProductCategory, 'all'>;
+  /** What the customer pays now (sale price when a discount is running). */
   price: number;
+  /** Price before the running sale; undefined when not on sale. */
+  originalPrice?: number;
+  discount?: ProductDiscount;
   rating: number;
   reviewsCount: number;
   tag: string;
@@ -65,7 +76,7 @@ export interface ContactFormData {
 
 // --- ADMIN / MOCK DOMAIN TYPES ---
 
-export type AdminRole = 'ADMIN' | 'USER' | 'EXPERT';
+export type AdminRole = 'ADMIN' | 'CUSTOMER' | 'EXPERT';
 
 export type OrderStatus =
   | 'pending_payment'
@@ -81,7 +92,7 @@ export interface MockUser {
   email: string;
   fullName: string;
   /** @deprecated prefer AdminRole via role field mapping */
-  role: AdminRole | 'user' | 'customer' | 'expert' | 'admin' | 'super_admin' | 'system_admin';
+  role: AdminRole | 'customer' | 'expert' | 'admin' | 'super_admin';
   avatarUrl?: string | null;
   joinedAt?: string;
   dateJoined?: string;

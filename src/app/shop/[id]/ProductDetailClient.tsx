@@ -14,7 +14,7 @@ import {
   IN_STOCK_MIN_DAYS,
   isInStock,
 } from '@/lib/stock';
-import { formatEtb } from '@/lib/money';
+import { PriceTag, SaleBadge, isOnSale, saleEndsLabel } from '@/components/shop/PriceTag';
 import { WishlistButton } from '@/components/shop/WishlistButton';
 import { ProductReviews } from '@/components/shop/ProductReviews';
 
@@ -103,8 +103,13 @@ export default function ProductDetailClient({ product, relatedProducts }: Produc
                 priority
                 className="object-cover group-hover:scale-105 transition-transform duration-1000"
               />
-              <div className="absolute top-4 left-4 bg-white/80 backdrop-blur-md text-[#2C302E] text-[10px] uppercase tracking-widest px-3 py-1.5 rounded-full font-bold">
-                {product.tag}
+              <div className="absolute top-4 left-4 flex items-center gap-2">
+                <span className="bg-white/80 backdrop-blur-md text-[#2C302E] text-[10px] uppercase tracking-widest px-3 py-1.5 rounded-full font-bold">
+                  {product.tag}
+                </span>
+                {product.discount && isOnSale(product) && (
+                  <SaleBadge percent={product.discount.percent} className="py-1.5" />
+                )}
               </div>
               <div className="absolute top-4 right-4 z-20">
                 <WishlistButton productId={product.id} apiId={product.apiId} className="w-10 h-10" />
@@ -146,9 +151,18 @@ export default function ProductDetailClient({ product, relatedProducts }: Produc
                 {product.name}
               </h1>
               
-              <p className="font-mono text-2xl text-[#2C302E] font-bold">
-                {formatEtb(product.price)}
-              </p>
+              <div className="flex flex-wrap items-center gap-3">
+                <PriceTag product={product} size="lg" />
+                {product.discount && isOnSale(product) && (
+                  <SaleBadge percent={product.discount.percent} />
+                )}
+              </div>
+              {product.discount && isOnSale(product) && (
+                <p className="text-xs font-bold uppercase tracking-widest text-[#B85D43]">
+                  {product.discount.name}
+                  {saleEndsLabel(product.discount.endsAt) && ` · ${saleEndsLabel(product.discount.endsAt)}`}
+                </p>
+              )}
               
               <p className="text-sm text-[#2C302E]/80 leading-relaxed max-w-md font-medium">
                 {product.description}

@@ -23,6 +23,13 @@ export interface ApiProductSizeVariant {
   stock_quantity: number;
 }
 
+export interface ApiProductSale {
+  id: number;
+  name: string;
+  percent: string;
+  ends_at: string;
+}
+
 export interface ApiProduct {
   id: number;
   category: number;
@@ -32,6 +39,9 @@ export interface ApiProduct {
   slug: string;
   description: string;
   price: string | number;
+  /** Price after the best running sale (equals price when none). */
+  sale_price?: string;
+  discount?: ApiProductSale | null;
   size: string;
   stock_quantity: number;
   production_days: number;
@@ -45,5 +55,29 @@ export interface ApiProduct {
   size_variants: ApiProductSizeVariant[];
   created_at: string;
   updated_at: string;
+}
+
+export const PAGE_SIZE_OPTIONS = [10, 25, 50] as const;
+export type PageSize = (typeof PAGE_SIZE_OPTIONS)[number];
+
+/** Envelope returned when a list endpoint is called with `page` / `page_size`. */
+export interface ApiPaginated<T> {
+  count: number;
+  page: number;
+  page_size: number;
+  total_pages: number;
+  next: string | null;
+  previous: string | null;
+  results: T[];
+}
+
+export interface ApiProductFacets {
+  price_min: string | number | null;
+  price_max: string | number | null;
+  colors: string[];
+}
+
+export interface ApiProductPage extends ApiPaginated<ApiProduct> {
+  facets?: ApiProductFacets;
 }
 

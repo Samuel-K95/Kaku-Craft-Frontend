@@ -9,8 +9,8 @@ import { ArrowUpRight } from 'lucide-react';
 import { Product } from '@/types';
 import { getProductSizeVariants, productUsesSizes } from '@/lib/clothing';
 import { deliveryLabel, isInStock } from '@/lib/stock';
-import { formatEtb } from '@/lib/money';
 import { WishlistButton } from '@/components/shop/WishlistButton';
+import { PriceTag, SaleBadge, isOnSale } from '@/components/shop/PriceTag';
 
 interface ProductCardProps {
   product: Product;
@@ -87,6 +87,10 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             <WishlistButton productId={product.id} apiId={product.apiId} className="w-8 h-8" />
           </div>
 
+          {product.discount && isOnSale(product) && (
+            <SaleBadge percent={product.discount.percent} className="absolute bottom-4 left-4 z-20 pointer-events-none" />
+          )}
+
           <div className="absolute top-4 right-4 z-20 w-8 h-8 rounded-full bg-[#FDFBF7]/90 text-[#2C302E] flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all duration-500 shadow-sm pointer-events-none">
             <ArrowUpRight className="w-4 h-4 text-[#B85D43]" />
           </div>
@@ -102,9 +106,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
               <h3 className="font-serif text-base sm:text-lg leading-tight text-[#2C302E] font-bold group-hover:text-[#B85D43] transition-colors line-clamp-2 flex-1">
                 {product.name}
               </h3>
-              <span className="font-mono text-xs sm:text-sm font-bold text-[#2C302E] sm:mt-0.5 whitespace-nowrap">
-                {formatEtb(product.price)}
-              </span>
+              <PriceTag product={product} className="sm:mt-0.5 sm:flex-col sm:items-end sm:gap-0" />
             </div>
           </button>
 

@@ -18,6 +18,8 @@ import {
   isInStock,
 } from '@/lib/stock';
 import { formatEtb } from '@/lib/money';
+import { PriceTag, formatPercent, isOnSale } from '@/components/shop/PriceTag';
+import { LoadingSpinner, LoadingState } from '@/components/ui/LoadingSpinner';
 import { getPaymentMethod, PaymentMethodId } from '@/lib/payment-methods';
 import { PaymentMethodPicker } from '@/components/checkout/PaymentMethodPicker';
 
@@ -60,7 +62,6 @@ export default function CheckoutPage() {
   const {
     items: cartItems,
     totalPrice,
-    depositRequired,
     isCartLoading,
     hasUnsyncedGuestLines,
     retryGuestCartMerge,
@@ -82,12 +83,6 @@ export default function CheckoutPage() {
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethodId>('telebirr');
   const [transactionRef, setTransactionRef] = useState('');
   const [file, setFile] = useState<File | null>(null);
-  const [discountCode, setDiscountCode] = useState('');
-  const [discountPreview, setDiscountPreview] = useState<{
-    savings: number;
-    total: number;
-    code: string;
-  } | null>(null);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -167,60 +162,17 @@ export default function CheckoutPage() {
       : step === 1
         ? totalPrice
         : snapshotTotal;
-  const payableTotal =
-    createdOrder != null
-      ? Number(createdOrder.total_price)
-      : discountPreview?.total ?? subtotal;
+  const payableTotal = subtotal;
+  const savings = summaryItems.reduce(
+    (sum, item) =>
+      sum + ((item.product.originalPrice ?? item.product.price) - item.product.price) * item.quantity,
+    0
+  );
   const payableDeposit =
     createdOrder != null
       ? Number(createdOrder.deposit_required)
       : payableTotal * 0.5;
   const { maxDays, hasPreOrder } = cartMaxWaitDays(summaryItems);
-
-  const applyDiscount = async () => {
-    setError('');
-    if (!discountCode.trim()) {
-      setDiscountPreview(null);
-      return;
-    }
-    try {
-      const resolveId = (id: string | number | undefined, apiId?: number) => {
-        if (typeof apiId === 'number' && Number.isFinite(apiId)) return apiId;
-        const n = Number(id);
-        if (!Number.isNaN(n) && String(n) === String(id).trim()) return n;
-        return null;
-      };
-      const productIds = cartItems
-        .map((i) => resolveId(i.product.id, i.product.apiId))
-        .filter((id): id is number => id != null);
-      const quantities = cartItems
-        .filter((i) => resolveId(i.product.id, i.product.apiId) != null)
-        .map((i) => i.quantity);
-      const res = await api.post<{
-        savings?: string | number;
-        total?: string | number;
-        code: string;
-        valid?: boolean;
-      }>(
-        '/discounts/validate/',
-        { code: discountCode.trim(), product_ids: productIds, quantities },
-        { requiresAuth: false }
-      );
-      if (res.total !== undefined && res.savings !== undefined) {
-        setDiscountPreview({
-          code: res.code,
-          savings: typeof res.savings === 'string' ? parseFloat(res.savings) : res.savings,
-          total: typeof res.total === 'string' ? parseFloat(res.total) : res.total,
-        });
-      } else {
-        setDiscountPreview(null);
-        setError('Discount is valid but needs cart products to preview.');
-      }
-    } catch (err) {
-      setDiscountPreview(null);
-      setError(normalizeError(err));
-    }
-  };
 
   const handleCreateOrder = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -254,7 +206,6 @@ export default function CheckoutPage() {
       const order = await api.post<ApiOrder>('/orders/', {
         shipping_address: `${fullName} — ${address}`,
         notes: notes ? `${notes} (Contact: ${email})` : `Contact: ${email}`,
-        discount_code: discountCode.trim() || undefined,
       });
       // Backend already deleted cart lines — mirror immediately so the bag is empty
       // while we keep `snapshot` for the deposit step UI.
@@ -340,30 +291,27 @@ export default function CheckoutPage() {
     !createdOrder
   ) {
     const signingIn = !authLoading && !isAuthenticated;
+    if (!signingIn) {
+      return (
+        <main className="min-h-[70vh] flex items-center justify-center px-4">
+          <LoadingState
+            label={authLoading || restoring ? 'Restoring checkout' : 'Loading cart'}
+          />
+        </main>
+      );
+    }
     return (
       <main className="min-h-[70vh] flex flex-col items-center justify-center text-center space-y-4 px-4">
-        <h1 className="font-serif text-3xl sm:text-4xl text-[#2C302E]">
-          {signingIn
-            ? 'Sign in to continue'
-            : authLoading || restoring
-              ? 'Restoring checkout…'
-              : 'Loading cart…'}
-        </h1>
+        <h1 className="font-serif text-3xl sm:text-4xl text-[#2C302E]">Sign in to continue</h1>
         <p className="text-sm text-[#2C302E]/60 max-w-sm">
-          {signingIn
-            ? 'You need an account to place an order. Taking you to sign in — your cart stays intact.'
-            : authLoading || restoring
-              ? 'Looking for an open deposit step from this session.'
-              : 'Pulling your bag from the studio.'}
+          You need an account to place an order. Taking you to sign in — your cart stays intact.
         </p>
-        {signingIn && (
-          <Link
-            href={`/signin?next=${encodeURIComponent('/checkout')}`}
-            className="mt-2 bg-[#2C302E] text-white px-8 py-3.5 rounded-full font-serif text-xs uppercase tracking-widest hover:bg-[#B85D43] transition-colors"
-          >
-            Sign in or create account
-          </Link>
-        )}
+        <Link
+          href={`/signin?next=${encodeURIComponent('/checkout')}`}
+          className="mt-2 bg-[#2C302E] text-white px-8 py-3.5 rounded-full font-serif text-xs uppercase tracking-widest hover:bg-[#B85D43] transition-colors"
+        >
+          Sign in or create account
+        </Link>
       </main>
     );
   }
@@ -484,42 +432,21 @@ export default function CheckoutPage() {
                   placeholder="+251 91 123 4567, apartment gate code, etc."
                 />
               </div>
-
-              <div className="space-y-2 md:col-span-2">
-                <label className="text-xs uppercase tracking-widest font-bold text-[#2C302E]/60">
-                  Discount Code
-                </label>
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    value={discountCode}
-                    onChange={(e) => setDiscountCode(e.target.value)}
-                    className="flex-1 bg-white/50 border border-[#2C302E]/10 rounded-lg px-4 py-3 focus:outline-none focus:border-[#D4A373] transition-colors"
-                    placeholder="e.g. spring-10"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => void applyDiscount()}
-                    className="px-5 rounded-full bg-[#EFEBE4] border border-[#EFEBE4] text-[10px] uppercase tracking-widest font-bold hover:border-[#D4A373]"
-                  >
-                    Apply
-                  </button>
-                </div>
-                {discountPreview && (
-                  <p className="text-xs font-medium text-[#52796F]">
-                    {discountPreview.code}: save {formatEtb(discountPreview.savings)} · new total{' '}
-                    {formatEtb(discountPreview.total)}
-                  </p>
-                )}
-              </div>
             </div>
 
             <button
               type="submit"
               disabled={loading}
-              className="w-full bg-[#2C302E] text-white rounded-full py-4 font-bold text-sm tracking-widest uppercase hover:bg-[#1a1c1b] transition-colors disabled:opacity-50"
+              className="w-full inline-flex items-center justify-center gap-2 bg-[#2C302E] text-white rounded-full py-4 font-bold text-sm tracking-widest uppercase hover:bg-[#1a1c1b] transition-colors disabled:opacity-50"
             >
-              {loading ? 'Creating Order...' : 'Continue to Payment (50% Deposit)'}
+              {loading ? (
+                <>
+                  <LoadingSpinner size="sm" className="text-white" />
+                  Creating Order…
+                </>
+              ) : (
+                'Continue to Payment (50% Deposit)'
+              )}
             </button>
           </form>
         )}
@@ -605,9 +532,16 @@ export default function CheckoutPage() {
             <button
               onClick={handleSubmitProof}
               disabled={!file || loading}
-              className="w-full bg-[#B85D43] text-white rounded-full py-4 font-bold text-sm tracking-widest uppercase hover:bg-[#9c4d37] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              className="w-full inline-flex items-center justify-center gap-2 bg-[#B85D43] text-white rounded-full py-4 font-bold text-sm tracking-widest uppercase hover:bg-[#9c4d37] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {loading ? 'Submitting Receipt...' : 'Submit Deposit Proof'}
+              {loading ? (
+                <>
+                  <LoadingSpinner size="sm" className="text-white" />
+                  Submitting Receipt…
+                </>
+              ) : (
+                'Submit Deposit Proof'
+              )}
             </button>
             {createdOrder ? (
               <p className="w-full text-center text-xs font-medium text-[#2C302E]/50">
@@ -700,15 +634,24 @@ export default function CheckoutPage() {
                   >
                     {availabilityLabel(item.product)} · {deliveryLabel(item.product)}
                   </p>
-                  <p className="font-mono font-bold text-sm">
-                    {formatEtb(item.product.price * item.quantity)}
-                  </p>
+                  <PriceTag product={item.product} quantity={item.quantity} size="md" />
+                  {item.product.discount && isOnSale(item.product) && (
+                    <p className="text-[10px] font-bold uppercase tracking-widest text-[#B85D43] mt-1">
+                      Sale −{formatPercent(item.product.discount.percent)}
+                    </p>
+                  )}
                 </div>
               </div>
             ))}
           </div>
 
           <div className="space-y-3 font-mono text-sm text-[#2C302E] border-t border-[#2C302E]/10 pt-6">
+            {savings > 0 && (
+              <div className="flex justify-between text-[#B85D43]">
+                <span>Sale savings</span>
+                <span>−{formatEtb(savings)}</span>
+              </div>
+            )}
             <div className="flex justify-between">
               <span className="text-[#2C302E]/60">Total Value</span>
               <span>{formatEtb(subtotal)}</span>

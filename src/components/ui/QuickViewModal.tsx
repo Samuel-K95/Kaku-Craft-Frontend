@@ -5,6 +5,7 @@ import React from 'react';
 import Image from 'next/image';
 import { X } from 'lucide-react';
 import { Product } from '@/types';
+import { PriceTag, SaleBadge, isOnSale } from '@/components/shop/PriceTag';
 
 interface QuickViewModalProps {
   product: Product | null;
@@ -44,7 +45,10 @@ export const QuickViewModal: React.FC<QuickViewModalProps> = ({
           <div className="space-y-4">
             <span className="text-xs font-mono uppercase tracking-widest text-[#D4A373]">{product.tag}</span>
             <h3 className="font-serif text-3xl text-[#2C302E]">{product.name}</h3>
-            <p className="font-mono text-xl font-bold text-[#2C302E]">${product.price}</p>
+            <div className="flex flex-wrap items-center gap-3">
+              <PriceTag product={product} size="lg" />
+              {product.discount && isOnSale(product) && <SaleBadge percent={product.discount.percent} />}
+            </div>
             <p className="text-xs text-[#2C302E]/70 leading-relaxed">{product.description}</p>
             
             <div className="space-y-1.5 pt-2 border-t border-[#EFEBE4] text-xs">

@@ -133,6 +133,9 @@ function productApiId(product: Product): number | null {
 
 function mapServerItem(item: ApiCartItem): LocalCartItem {
   const unit = parseFloat(item.unit_price);
+  const list = parseFloat(item.list_price ?? '');
+  const percent = parseFloat(item.discount_percent ?? '0');
+  const onSale = percent > 0 && Number.isFinite(list) && list > unit;
   const size = item.size || '';
   return {
     apiItemId: item.id,
@@ -144,6 +147,8 @@ function mapServerItem(item: ApiCartItem): LocalCartItem {
       name: item.product_name,
       category: 'cardigans',
       price: Number.isFinite(unit) ? unit : 0,
+      originalPrice: onSale ? list : undefined,
+      discount: onSale ? { percent, name: '', endsAt: '' } : undefined,
       rating: 0,
       reviewsCount: 0,
       tag: 'Handmade',
