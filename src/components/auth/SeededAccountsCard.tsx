@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { KeyRound, Check, Copy, Shield, Sparkles, User, Palette, Wrench } from 'lucide-react';
+import { KeyRound, Check, Copy, Shield, User, Palette } from 'lucide-react';
 
 export interface SeededAccount {
   role: string;
@@ -21,15 +21,6 @@ export const SEEDED_ACCOUNTS: SeededAccount[] = [
     password: 'KakuCustomer2024!',
     badge: 'bg-emerald-100 text-emerald-800 border-emerald-300',
     description: 'Cart, 50% deposit checkout, custom orders & account dashboard',
-    icon: User,
-  },
-  {
-    role: 'User (Member)',
-    roleKey: 'user',
-    email: 'user@kakucraft.com',
-    password: 'KakuUser2024!',
-    badge: 'bg-blue-100 text-blue-800 border-blue-300',
-    description: 'Standard member account for general testing and order history',
     icon: User,
   },
   {
@@ -56,17 +47,8 @@ export const SEEDED_ACCOUNTS: SeededAccount[] = [
     email: 'superadmin@kakucraft.com',
     password: 'KakuSuperAdmin2024!',
     badge: 'bg-rose-100 text-rose-800 border-rose-300',
-    description: 'Full store oversight, staff permissions, and administrative controls',
+    description: 'Full store oversight, staff permissions, and user impersonation',
     icon: Shield,
-  },
-  {
-    role: 'System Admin',
-    roleKey: 'system_admin',
-    email: 'system@kakucraft.com',
-    password: 'KakuSystem2024!',
-    badge: 'bg-stone-900 text-stone-100 border-stone-800',
-    description: 'Superuser with User Impersonation engine (can sign in as any user)',
-    icon: Wrench,
   },
 ];
 
@@ -96,7 +78,7 @@ export function SeededAccountsCard({ onSelectAccount, selectedEmail }: SeededAcc
             <h3 className="text-xs uppercase tracking-[0.2em] font-bold text-[#2C302E] flex items-center gap-1.5">
               Seeded Test Accounts
               <span className="text-[10px] lowercase tracking-normal text-[#B85D43] font-semibold bg-[#B85D43]/10 px-2 py-0.5 rounded-full">
-                6 roles
+                4 roles
               </span>
             </h3>
             <p className="text-[11px] text-[#2C302E]/60 mt-0.5">

@@ -4,7 +4,8 @@ import React, { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, X, Eye } from 'lucide-react';
 import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
-import { adminInputClass, adminLabelClass } from '@/components/admin/SlideOverForm';
+import { adminInputClass, adminLabelClass } from '@/components/admin/formStyles';
+import { LoadingSpinner, LoadingState } from '@/components/ui/LoadingSpinner';
 import { api, normalizeError } from '@/lib/api';
 import { ApiCustomOrder, ApiCustomOrderPaymentProof } from '@/types/orders';
 import { formatEtb } from '@/lib/money';
@@ -150,9 +151,7 @@ export default function AdminCustomOrdersPage() {
         </div>
       </div>
 
-      {isLoading && (
-        <p className="text-sm text-[#2C302E]/60 animate-pulse mb-4">Loading custom orders…</p>
-      )}
+      {isLoading && <LoadingState label="Loading custom orders" className="mb-4 py-12" />}
 
       <div className="space-y-4">
         {!isLoading && orders.length === 0 && (
@@ -270,8 +269,11 @@ export default function AdminCustomOrdersPage() {
                           admin_note: draft.note,
                         })
                       }
-                      className="px-5 py-2.5 rounded-full bg-[#52796F] text-white text-[10px] uppercase tracking-widest font-bold disabled:opacity-50"
+                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#52796F] text-white text-[10px] uppercase tracking-widest font-bold disabled:opacity-50"
                     >
+                      {decisionMutation.isPending && (
+                        <LoadingSpinner size="sm" className="text-white" />
+                      )}
                       Approve + Quote
                     </button>
                     <button
@@ -284,8 +286,11 @@ export default function AdminCustomOrdersPage() {
                           admin_note: draft.note,
                         })
                       }
-                      className="px-5 py-2.5 rounded-full bg-[#B85D43] text-white text-[10px] uppercase tracking-widest font-bold disabled:opacity-50"
+                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#B85D43] text-white text-[10px] uppercase tracking-widest font-bold disabled:opacity-50"
                     >
+                      {decisionMutation.isPending && (
+                        <LoadingSpinner size="sm" className="text-white" />
+                      )}
                       Reject
                     </button>
                   </>
@@ -302,8 +307,11 @@ export default function AdminCustomOrdersPage() {
                         admin_note: draft.note,
                       })
                     }
-                    className="px-5 py-2.5 rounded-full bg-[#2C302E] text-white text-[10px] uppercase tracking-widest font-bold disabled:opacity-50"
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#2C302E] text-white text-[10px] uppercase tracking-widest font-bold disabled:opacity-50"
                   >
+                    {quoteMutation.isPending && (
+                      <LoadingSpinner size="sm" className="text-white" />
+                    )}
                     Update Quote
                   </button>
                 )}
@@ -429,7 +437,11 @@ export default function AdminCustomOrdersPage() {
                 }}
                 className="flex-1 inline-flex items-center justify-center gap-2 bg-[#52796F] text-white py-4 rounded-full font-bold text-xs uppercase tracking-widest disabled:opacity-50"
               >
-                <Check className="w-4 h-4" />
+                {reviewLoading ? (
+                  <LoadingSpinner size="sm" className="text-white" />
+                ) : (
+                  <Check className="w-4 h-4" />
+                )}
                 Approve
               </button>
               <button
@@ -452,7 +464,11 @@ export default function AdminCustomOrdersPage() {
                 }}
                 className="flex-1 inline-flex items-center justify-center gap-2 bg-[#B85D43] text-white py-4 rounded-full font-bold text-xs uppercase tracking-widest disabled:opacity-50"
               >
-                <X className="w-4 h-4" />
+                {reviewLoading ? (
+                  <LoadingSpinner size="sm" className="text-white" />
+                ) : (
+                  <X className="w-4 h-4" />
+                )}
                 Reject
               </button>
             </div>

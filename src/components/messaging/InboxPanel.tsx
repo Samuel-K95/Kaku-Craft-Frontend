@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { LoadingSpinner, LoadingState } from '@/components/ui/LoadingSpinner';
 import { api, normalizeError } from '@/lib/api';
 import { ApiConversation, ApiMessage } from '@/types/messaging';
 import { WS_BASE_URL } from '@/lib/config';
@@ -131,7 +132,7 @@ export const InboxPanel: React.FC<{
           Conversations
         </div>
         <div className="max-h-[480px] overflow-y-auto">
-          {isLoading && <p className="p-4 text-xs text-[#2C302E]/50">Loading…</p>}
+          {isLoading && <LoadingState label="Loading conversations" className="py-8" size="md" />}
           {conversationsError && (
             <div className="p-4 space-y-2 text-center">
               <p className="text-xs text-[#B85D43]">Couldn’t load conversations.</p>
@@ -213,8 +214,9 @@ export const InboxPanel: React.FC<{
                   type="button"
                   disabled={closeMutation.isPending}
                   onClick={() => closeMutation.mutate()}
-                  className="px-4 py-2 rounded-full border border-[#B85D43]/30 text-[#B85D43] text-[10px] uppercase tracking-widest font-bold disabled:opacity-50"
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-[#B85D43]/30 text-[#B85D43] text-[10px] uppercase tracking-widest font-bold disabled:opacity-50"
                 >
+                  {closeMutation.isPending && <LoadingSpinner size="sm" />}
                   Close thread
                 </button>
               )}
@@ -244,9 +246,13 @@ export const InboxPanel: React.FC<{
                   type="button"
                   disabled={!body.trim() || sendMutation.isPending}
                   onClick={() => sendMutation.mutate()}
-                  className="px-5 py-3 rounded-full bg-[#2C302E] text-white text-[10px] uppercase tracking-widest font-bold disabled:opacity-50"
+                  className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full bg-[#2C302E] text-white text-[10px] uppercase tracking-widest font-bold disabled:opacity-50"
                 >
-                  Send
+                  {sendMutation.isPending ? (
+                    <LoadingSpinner size="sm" className="text-white" />
+                  ) : (
+                    'Send'
+                  )}
                 </button>
               </div>
             )}

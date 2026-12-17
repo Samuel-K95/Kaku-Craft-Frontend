@@ -8,40 +8,36 @@ import { ArrowDown, ArrowUp, Search, UserRoundSearch } from 'lucide-react';
 import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
 import { RoleBadge } from '@/components/admin/StatusBadge';
 import { ConfirmDialog } from '@/components/admin/ConfirmDialog';
+import { LoadingState } from '@/components/ui/LoadingSpinner';
 import { useAuth } from '@/context/AuthContext';
 import { api, normalizeError } from '@/lib/api';
 import { ApiManagedUser } from '@/types/discounts';
 import { isAdminUser, isExpertUser } from '@/lib/roles';
 
-const ROLE_LADDER = ['customer', 'expert', 'admin', 'super_admin', 'system_admin'] as const;
+const ROLE_LADDER = ['customer', 'expert', 'admin', 'super_admin'] as const;
 type LadderRole = (typeof ROLE_LADDER)[number];
 
 const ROLE_RANK: Record<string, number> = {
-  user: 0,
   customer: 0,
   expert: 1,
   admin: 2,
   super_admin: 3,
-  system_admin: 4,
 };
 
 function normalizeRole(role: string): string {
-  const r = role.toLowerCase();
-  if (r === 'user') return 'customer';
-  return r;
+  return role.toLowerCase();
 }
 
-function displayRole(role: string): 'ADMIN' | 'EXPERT' | 'USER' {
+function displayRole(role: string): 'ADMIN' | 'EXPERT' | 'CUSTOMER' {
   const r = normalizeRole(role);
-  if (r === 'admin' || r === 'super_admin' || r === 'system_admin') return 'ADMIN';
+  if (r === 'admin' || r === 'super_admin') return 'ADMIN';
   if (r === 'expert') return 'EXPERT';
-  return 'USER';
+  return 'CUSTOMER';
 }
 
 function actorMaxAssignable(actorRole?: string | null): LadderRole {
   const r = normalizeRole(actorRole || '');
-  if (r === 'system_admin') return 'super_admin'; // system_admin assign via dedicated ops, not UI ladder
-  if (r === 'super_admin') return 'admin';
+  if (r === 'super_admin') return 'super_admin';
   return 'expert';
 }
 
@@ -74,7 +70,7 @@ export default function AdminUsersPage() {
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState<
-    'all' | 'admin' | 'expert' | 'customer' | 'system_admin'
+    'all' | 'admin' | 'expert' | 'customer'
   >('all');
   const [pending, setPending] = useState<{
     user: ApiManagedUser;
@@ -83,7 +79,8 @@ export default function AdminUsersPage() {
   } | null>(null);
   const [impersonateTarget, setImpersonateTarget] = useState<ApiManagedUser | null>(null);
   const [error, setError] = useState('');
-  const canImpersonate = normalizeRole(currentAdmin?.role || '') === 'system_admin';
+  const canImpersonate =
+    normalizeRole(currentAdmin?.role || '') === 'super_admin' && !!currentAdmin?.canImpersonate;
 
   const { data: users = [], isLoading } = useQuery({
     queryKey: ['admin-users', roleFilter, search],
@@ -133,7 +130,7 @@ export default function AdminUsersPage() {
           />
         </div>
         <div className="inline-flex items-center gap-1.5 p-1.5 rounded-full bg-[#EFEBE4]/85 border border-[#EFEBE4]">
-          {(['all', 'admin', 'expert', 'customer', 'system_admin'] as const).map((r) => (
+          {(['all', 'admin', 'expert', 'customer'] as const).map((r) => (
             <button
               key={r}
               type="button"
@@ -142,7 +139,7 @@ export default function AdminUsersPage() {
                 roleFilter === r ? 'bg-[#B85D43] text-white' : 'text-[#2C302E]/70 hover:bg-[#FDFBF7]'
               }`}
             >
-              {r === 'all' ? 'All' : r === 'system_admin' ? 'system' : r}
+              {r === 'all' ? 'All' : r}
             </button>
           ))}
         </div>
@@ -162,8 +159,8 @@ export default function AdminUsersPage() {
             <tbody>
               {isLoading && (
                 <tr>
-                  <td colSpan={4} className="px-6 py-8 text-sm text-[#2C302E]/50">
-                    Loading users…
+                  <td colSpan={4}>
+                    <LoadingState label="Loading users" className="py-8" />
                   </td>
                 </tr>
               )}
@@ -184,7 +181,7 @@ export default function AdminUsersPage() {
                 const canViewAs =
                   canImpersonate &&
                   !isSelf &&
-                  normalizeRole(u.role) !== 'system_admin' &&
+                  displayRole(u.role) !== 'ADMIN' &&
                   u.is_active !== false;
                 return (
                   <tr key={u.id} className="border-b border-[#EFEBE4]/70 last:border-0">

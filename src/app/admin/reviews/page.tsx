@@ -3,6 +3,7 @@
 import React from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
+import { LoadingState } from '@/components/ui/LoadingSpinner';
 import { api, normalizeError } from '@/lib/api';
 import { ApiReview } from '@/types/reviews';
 
@@ -36,7 +37,7 @@ export default function AdminReviewsPage() {
           {error}
         </div>
       )}
-      {isLoading && <p className="text-sm text-[#2C302E]/50">Loading…</p>}
+      {isLoading && <LoadingState label="Loading reviews" className="py-12" />}
       <div className="space-y-4">
         {reviews.map((r) => (
           <div

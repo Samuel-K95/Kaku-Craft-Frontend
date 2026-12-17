@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { ArrowLeft, UserPlus } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { useAuth } from '@/context/AuthContext';
+import { LoadingSpinner, LoadingState } from '@/components/ui/LoadingSpinner';
 import { canAccessExpertDesk, isAdminUser, isExpertUser } from '@/lib/roles';
 
 const SeededAccountsCard =
@@ -199,8 +200,12 @@ function RegisterForm() {
           disabled={loading}
           className="w-full mt-2 inline-flex items-center justify-center gap-2 bg-[#2C302E] text-[#FDFBF7] py-4 rounded-2xl font-serif text-sm tracking-wide hover:bg-[#B85D43] transition-colors disabled:opacity-50"
         >
-          <UserPlus className="w-4 h-4" />
-          {loading ? 'Creating account...' : 'Create Account'}
+          {loading ? (
+            <LoadingSpinner size="sm" className="text-[#FDFBF7]" />
+          ) : (
+            <UserPlus className="w-4 h-4" />
+          )}
+          {loading ? 'Creating account…' : 'Create Account'}
         </button>
       </form>
 
@@ -222,13 +227,7 @@ function RegisterForm() {
 export default function RegisterPage() {
   return (
     <main className="relative min-h-screen w-full py-12 px-4 md:px-12 flex flex-col justify-center items-center text-[#2C302E]">
-      <Suspense
-        fallback={
-          <p className="text-xs uppercase tracking-[0.2em] font-bold text-[#2C302E]/50">
-            Loading…
-          </p>
-        }
-      >
+      <Suspense fallback={<LoadingState label="Loading" />}>
         <RegisterForm />
       </Suspense>
     </main>

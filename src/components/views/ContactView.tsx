@@ -6,7 +6,9 @@
 import React, { useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { Send, CheckCircle2, Mail, MapPin, Clock, UploadCloud, X, Loader2, AlertCircle } from 'lucide-react';
+import { Send, CheckCircle2, Mail, MapPin, Clock, UploadCloud, X, AlertCircle } from 'lucide-react';
+import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useAuth } from '@/context/AuthContext';
 import { api, normalizeError } from '@/lib/api';
 import { ApiCustomOrder } from '@/types/orders';
@@ -269,17 +271,21 @@ export const ContactView: React.FC = () => {
                     <label className="text-[10px] uppercase font-bold tracking-widest text-[#2C302E]/70 font-mono">
                       Item Category
                     </label>
-                    <select
-                      value={category}
-                      onChange={(e) => setCategory(e.target.value)}
-                      className="w-full bg-[#FDFBF7] border border-[#EFEBE4] rounded-2xl px-4 py-3.5 text-xs text-[#2C302E] focus:outline-none focus:border-[#B85D43] transition-colors font-medium cursor-pointer"
-                    >
-                      {PRODUCT_TYPES.map((type) => (
-                        <option key={type} value={type}>
-                          {type}
-                        </option>
-                      ))}
-                    </select>
+                    <Select value={category} onValueChange={setCategory}>
+                      <SelectTrigger
+                        aria-label="Item category"
+                        className="rounded-2xl border border-[#EFEBE4] bg-[#FDFBF7] px-4 py-3.5 text-xs font-medium"
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {PRODUCT_TYPES.map((type) => (
+                          <SelectItem key={type} value={type}>
+                            {type}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </div>
 
                   {/* Design Notes */}
@@ -367,7 +373,7 @@ export const ContactView: React.FC = () => {
                   >
                     {isSubmitting ? (
                       <>
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        <LoadingSpinner size="sm" className="text-[#FDFBF7]" />
                         <span>Submitting Request...</span>
                       </>
                     ) : (

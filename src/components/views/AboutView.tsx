@@ -7,6 +7,7 @@ import React, { useMemo } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { Scissors, Compass, HeartHandshake, ArrowUpRight, ExternalLink } from 'lucide-react';
+import { LoadingSpinner, LoadingState } from '@/components/ui/LoadingSpinner';
 import { useProductsQuery } from '@/lib/products';
 import { Product } from '@/types';
 import { formatEtb } from '@/lib/money';
@@ -115,7 +116,7 @@ export const AboutView: React.FC = () => {
                     </>
                   ) : (
                     <div className="absolute inset-0 flex items-center justify-center text-xs text-[#2C302E]/40 font-medium">
-                      {isLoading ? 'Loading…' : 'Soon'}
+                      {isLoading ? <LoadingSpinner size="sm" /> : 'Soon'}
                     </div>
                   )}
                 </div>
@@ -259,6 +260,7 @@ export const AboutView: React.FC = () => {
                       </p>
                       <p className="text-[10px] font-mono uppercase tracking-wider text-[#2C302E]/50 mt-1">
                         {product.category.replace(/-/g, ' ')} · {formatEtb(product.price)}
+                        {product.discount && ` · −${product.discount.percent}%`}
                       </p>
                     </div>
                   </Link>
@@ -267,7 +269,11 @@ export const AboutView: React.FC = () => {
             </div>
           ) : (
             <div className="rounded-[28px] border border-dashed border-[#E8E2D9] py-16 text-center text-sm text-[#2C302E]/50">
-              {isLoading ? 'Loading atelier pieces…' : 'Catalog pieces will appear here once the shop is live.'}
+              {isLoading ? (
+                <LoadingState label="Loading atelier pieces" className="py-4" size="md" />
+              ) : (
+                'Catalog pieces will appear here once the shop is live.'
+              )}
             </div>
           )}
         </div>

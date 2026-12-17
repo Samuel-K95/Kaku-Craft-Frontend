@@ -3,11 +3,12 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
-import { Search, X, ArrowRight, Sparkles, Loader2 } from 'lucide-react';
+import { Search, X, ArrowRight, Sparkles } from 'lucide-react';
 import { Product } from '@/types';
 import { PRODUCTS } from '@/data/products';
 import { fetchProductsClient } from '@/lib/products';
-import { formatEtb } from '@/lib/money';
+import { PriceTag } from '@/components/shop/PriceTag';
+import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 
 interface SearchModalProps {
   isOpen: boolean;
@@ -196,9 +197,7 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
             className="w-full bg-transparent font-serif text-lg sm:text-xl text-[#2C302E] placeholder-[#2C302E]/40 outline-none"
           />
 
-          {loading && (
-            <Loader2 className="w-5 h-5 text-[#B85D43] animate-spin shrink-0 mx-2" />
-          )}
+          {loading && <LoadingSpinner size="md" className="shrink-0 mx-2" />}
 
           {query && (
             <button
@@ -291,9 +290,7 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
                     </div>
 
                     <div className="text-right shrink-0 ml-4">
-                      <span className="font-serif text-sm font-bold text-[#2C302E]">
-                        {formatEtb(product.price)}
-                      </span>
+                      <PriceTag product={product} size="md" className="flex-col items-end gap-0" />
                       <div className="text-[10px] text-[#B85D43] font-semibold flex items-center justify-end gap-1 group-hover:translate-x-0.5 transition-transform">
                         View <ArrowRight className="w-3 h-3" />
                       </div>

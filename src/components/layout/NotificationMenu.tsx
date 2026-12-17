@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Bell, Check, CheckCheck, Clock, Package, Sparkles, X, MessageSquare, AlertCircle } from 'lucide-react';
+import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { useAuth } from '@/context/AuthContext';
 import { api } from '@/lib/api';
 import { ApiNotification } from '@/types/notifications';
@@ -48,6 +49,7 @@ export const NotificationMenu: React.FC = () => {
   // Fetch notifications
   const {
     data: notifications = [],
+    isLoading: notificationsLoading,
     isError: notificationsError,
     refetch: refetchNotifications,
   } = useQuery<ApiNotification[]>({
@@ -128,7 +130,11 @@ export const NotificationMenu: React.FC = () => {
                 disabled={markAllReadMutation.isPending}
                 className="text-[10px] uppercase font-bold tracking-widest text-[#B85D43] hover:underline flex items-center gap-1"
               >
-                <CheckCheck className="w-3 h-3" />
+                {markAllReadMutation.isPending ? (
+                  <LoadingSpinner size="sm" />
+                ) : (
+                  <CheckCheck className="w-3 h-3" />
+                )}
                 <span>Mark all read</span>
               </button>
             )}
@@ -146,6 +152,10 @@ export const NotificationMenu: React.FC = () => {
                 >
                   Retry
                 </button>
+              </div>
+            ) : notificationsLoading ? (
+              <div className="py-12 flex justify-center" role="status" aria-label="Loading notifications">
+                <LoadingSpinner size="md" />
               </div>
             ) : notifications.length === 0 ? (
               <div className="py-12 text-center text-xs text-[#2C302E]/50 font-medium space-y-1">

@@ -2,6 +2,7 @@
 
 import React, { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { LoadingState } from '@/components/ui/LoadingSpinner';
 import { useAuth } from '@/context/AuthContext';
 import { canAccessExpertDesk, isAdminUser, RoleLike } from '@/lib/roles';
 
@@ -34,9 +35,7 @@ export const RoleGate: React.FC<{ mode: GateMode; children: React.ReactNode }> =
   if (isLoading) {
     return (
       <main className="min-h-[60vh] flex items-center justify-center bg-[#FDFBF7]/70 text-[#2C302E]">
-        <p className="text-xs uppercase tracking-[0.2em] font-bold text-[#2C302E]/50">
-          Checking access…
-        </p>
+        <LoadingState label="Checking access" />
       </main>
     );
   }

@@ -3,7 +3,8 @@
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
-import { DollarSign, Package, Clock, AlertTriangle, ShoppingBag, Loader2 } from 'lucide-react';
+import { DollarSign, Package, Clock, AlertTriangle, ShoppingBag } from 'lucide-react';
+import { LoadingState } from '@/components/ui/LoadingSpinner';
 import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
 import { StatCard } from '@/components/admin/StatCard';
 import { PeriodFilter, PeriodKey, getPeriodRange } from '@/components/admin/PeriodFilter';
@@ -136,9 +137,7 @@ export default function AdminOverviewPage() {
       />
 
       {isLoading ? (
-        <div className="flex items-center justify-center py-20">
-          <Loader2 className="w-8 h-8 animate-spin text-[#B85D43]" />
-        </div>
+        <LoadingState label="Loading overview" className="py-20" />
       ) : (
         <>
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-8">

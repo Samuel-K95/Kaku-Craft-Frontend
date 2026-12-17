@@ -3,6 +3,7 @@
 import React from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Heart } from 'lucide-react';
+import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { useAuth } from '@/context/AuthContext';
 import { api } from '@/lib/api';
 import { ApiWishlistItem } from '@/types/reviews';
@@ -60,7 +61,11 @@ export const WishlistButton: React.FC<{
       disabled={toggle.isPending}
       className={`inline-flex items-center justify-center rounded-full bg-white/90 text-[#B85D43] shadow-sm hover:bg-white transition-colors disabled:opacity-60 ${className}`}
     >
-      <Heart className={`w-4 h-4 ${wished ? 'fill-current' : ''}`} />
+      {toggle.isPending ? (
+        <LoadingSpinner size="sm" />
+      ) : (
+        <Heart className={`w-4 h-4 ${wished ? 'fill-current' : ''}`} />
+      )}
     </button>
   );
 };

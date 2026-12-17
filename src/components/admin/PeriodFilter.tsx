@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { DatePicker } from '@/components/ui/date-picker';
 
 export type PeriodKey = '7d' | '1m' | '3m' | 'custom';
 
@@ -49,17 +50,17 @@ export const PeriodFilter: React.FC<PeriodFilterProps> = ({
 
       {value === 'custom' && (
         <div className="flex flex-wrap gap-3">
-          <input
-            type="date"
+          <DatePicker
             value={customFrom || ''}
-            onChange={(e) => onCustomFromChange?.(e.target.value)}
-            className="bg-[#FDFBF7] border border-[#EFEBE4] rounded-2xl px-4 py-2.5 text-xs font-medium text-[#2C302E] focus:outline-none focus:border-[#D4A373]"
+            onChange={(v) => onCustomFromChange?.(v)}
+            placeholder="From"
+            className="min-w-[160px]"
           />
-          <input
-            type="date"
+          <DatePicker
             value={customTo || ''}
-            onChange={(e) => onCustomToChange?.(e.target.value)}
-            className="bg-[#FDFBF7] border border-[#EFEBE4] rounded-2xl px-4 py-2.5 text-xs font-medium text-[#2C302E] focus:outline-none focus:border-[#D4A373]"
+            onChange={(v) => onCustomToChange?.(v)}
+            placeholder="To"
+            className="min-w-[160px]"
           />
         </div>
       )}

@@ -3,6 +3,8 @@
 import React, { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Star } from 'lucide-react';
+import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useAuth } from '@/context/AuthContext';
 import { api, normalizeError } from '@/lib/api';
 import { ApiOrder } from '@/types/orders';
@@ -129,33 +131,36 @@ export const ProductReviews: React.FC<{
           {error && <p className="text-xs text-[#B85D43]">{error}</p>}
           <div className="space-y-2">
             <label className="text-[10px] uppercase tracking-widest font-bold">Order</label>
-            <select
-              className="w-full rounded-2xl border border-[#EFEBE4] bg-[#FDFBF7] px-4 py-3 text-sm"
-              value={orderId}
-              onChange={(e) => setOrderId(e.target.value ? Number(e.target.value) : '')}
-              required
+            <Select
+              value={orderId === '' ? undefined : String(orderId)}
+              onValueChange={(v) => setOrderId(Number(v))}
             >
-              <option value="">Select completed order…</option>
-              {eligibleOrders.map((o) => (
-                <option key={o.id} value={o.id}>
-                  Order #{o.id}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger aria-label="Order">
+                <SelectValue placeholder="Select completed order…" />
+              </SelectTrigger>
+              <SelectContent>
+                {eligibleOrders.map((o) => (
+                  <SelectItem key={o.id} value={String(o.id)}>
+                    Order #{o.id}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
           <div className="space-y-2">
             <label className="text-[10px] uppercase tracking-widest font-bold">Rating</label>
-            <select
-              className="w-full rounded-2xl border border-[#EFEBE4] bg-[#FDFBF7] px-4 py-3 text-sm"
-              value={rating}
-              onChange={(e) => setRating(Number(e.target.value))}
-            >
-              {[5, 4, 3, 2, 1].map((n) => (
-                <option key={n} value={n}>
-                  {n} stars
-                </option>
-              ))}
-            </select>
+            <Select value={String(rating)} onValueChange={(v) => setRating(Number(v))}>
+              <SelectTrigger aria-label="Rating">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {[5, 4, 3, 2, 1].map((n) => (
+                  <SelectItem key={n} value={String(n)}>
+                    {n} stars
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
           <div className="space-y-2">
             <label className="text-[10px] uppercase tracking-widest font-bold">Comment</label>
@@ -170,9 +175,16 @@ export const ProductReviews: React.FC<{
           <button
             type="submit"
             disabled={createMutation.isPending}
-            className="px-6 py-3 rounded-full bg-[#2C302E] text-white text-[10px] uppercase tracking-widest font-bold disabled:opacity-50"
+            className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-[#2C302E] text-white text-[10px] uppercase tracking-widest font-bold disabled:opacity-50"
           >
-            Submit Review
+            {createMutation.isPending ? (
+              <>
+                <LoadingSpinner size="sm" className="text-white" />
+                Submitting…
+              </>
+            ) : (
+              'Submit Review'
+            )}
           </button>
         </form>
       )}

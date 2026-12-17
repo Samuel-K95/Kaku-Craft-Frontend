@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { MessageCircleQuestion, X, Send } from 'lucide-react';
+import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { api, normalizeError } from '@/lib/api';
 
 export const FaqAssistantWidget: React.FC = () => {
@@ -65,7 +66,11 @@ export const FaqAssistantWidget: React.FC = () => {
               onClick={() => void ask()}
               className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-full bg-[#B85D43] text-white text-[10px] uppercase tracking-widest font-bold disabled:opacity-50"
             >
-              <Send className="w-3.5 h-3.5" />
+              {loading ? (
+                <LoadingSpinner size="sm" className="text-white" />
+              ) : (
+                <Send className="w-3.5 h-3.5" />
+              )}
               {loading ? 'Thinking…' : 'Ask'}
             </button>
           </div>

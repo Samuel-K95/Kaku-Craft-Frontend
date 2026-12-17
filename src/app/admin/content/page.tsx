@@ -4,12 +4,14 @@ import React, { useEffect, useState } from 'react';
 import Image from 'next/image';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
-import { adminInputClass, adminLabelClass } from '@/components/admin/SlideOverForm';
+import { adminInputClass, adminLabelClass } from '@/components/admin/formStyles';
+import { Checkbox } from '@/components/ui/checkbox';
 import { api, normalizeError } from '@/lib/api';
 import { ApiFAQEntry, ApiSiteContent } from '@/types/cms';
 import { ApiProduct } from '@/types/products';
 import { formatEtb } from '@/lib/money';
-import { CheckCircle2, AlertCircle, Loader2, Plus, Trash2 } from 'lucide-react';
+import { CheckCircle2, AlertCircle, Plus, Trash2 } from 'lucide-react';
+import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 
 const MAX_NEW_ARRIVALS = 4;
 
@@ -222,7 +224,7 @@ export default function AdminContentPage() {
           >
             {saveMutation.isPending ? (
               <>
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                <LoadingSpinner size="sm" className="text-white" />
                 <span>Saving...</span>
               </>
             ) : statusMsg ? (
@@ -263,19 +265,18 @@ export default function AdminContentPage() {
               </p>
             </div>
             <label className="inline-flex items-center gap-2 text-[10px] uppercase tracking-widest font-bold cursor-pointer">
-              <input
-                type="checkbox"
+              <Checkbox
                 checked={draft.specialOccasion.active}
-                onChange={(e) =>
+                onCheckedChange={(checked) =>
                   setDraft({
                     ...draft,
                     specialOccasion: {
                       ...draft.specialOccasion,
-                      active: e.target.checked,
+                      active: checked === true,
                     },
                   })
                 }
-                className="accent-[#B85D43] w-4 h-4"
+                aria-label="Special occasion active"
               />
               Active
             </label>
@@ -456,7 +457,11 @@ export default function AdminContentPage() {
                 onClick={() => faqSaveMutation.mutate()}
                 className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full bg-[#2C302E] text-white text-[10px] uppercase tracking-widest font-bold disabled:opacity-50"
               >
-                <Plus className="w-3.5 h-3.5" />
+                {faqSaveMutation.isPending ? (
+                  <LoadingSpinner size="sm" className="text-white" />
+                ) : (
+                  <Plus className="w-3.5 h-3.5" />
+                )}
                 Add FAQ
               </button>
             </div>
@@ -480,17 +485,24 @@ export default function AdminContentPage() {
                 <div className="flex gap-2 shrink-0">
                   <button
                     type="button"
+                    disabled={faqToggleMutation.isPending}
                     onClick={() => faqToggleMutation.mutate(faq)}
-                    className="px-3 py-2 rounded-full text-[10px] uppercase tracking-widest font-bold border border-[#2C302E]/10"
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-[10px] uppercase tracking-widest font-bold border border-[#2C302E]/10 disabled:opacity-50"
                   >
+                    {faqToggleMutation.isPending && <LoadingSpinner size="sm" />}
                     {faq.is_active ? 'Disable' : 'Enable'}
                   </button>
                   <button
                     type="button"
+                    disabled={faqDeleteMutation.isPending}
                     onClick={() => faqDeleteMutation.mutate(faq.id)}
-                    className="px-3 py-2 rounded-full text-[10px] uppercase tracking-widest font-bold text-[#B85D43] border border-[#B85D43]/20"
+                    className="inline-flex items-center justify-center px-3 py-2 rounded-full text-[10px] uppercase tracking-widest font-bold text-[#B85D43] border border-[#B85D43]/20 disabled:opacity-50"
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
+                    {faqDeleteMutation.isPending ? (
+                      <LoadingSpinner size="sm" />
+                    ) : (
+                      <Trash2 className="w-3.5 h-3.5" />
+                    )}
                   </button>
                 </div>
               </div>
