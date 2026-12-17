@@ -5,7 +5,7 @@ export const MOCK_USERS: MockUser[] = [
     id: 'u-1',
     email: 'customer@example.com',
     fullName: 'Yodit Alemu',
-    role: 'USER',
+    role: 'CUSTOMER',
     avatarUrl: 'https://i.pravatar.cc/150?img=47',
     joinedAt: '2025-06-12T10:00:00Z',
   },

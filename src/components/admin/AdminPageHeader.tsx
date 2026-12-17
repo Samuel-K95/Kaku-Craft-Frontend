@@ -5,7 +5,7 @@ import React from 'react';
 interface AdminPageHeaderProps {
   eyebrow?: string;
   title: string;
-  description?: string;
+  description?: React.ReactNode;
   actions?: React.ReactNode;
 }
 
@@ -23,7 +23,7 @@ export const AdminPageHeader: React.FC<AdminPageHeaderProps> = ({
         </div>
         <h1 className="font-serif text-3xl sm:text-4xl text-[#2C302E]">{title}</h1>
         {description && (
-          <p className="text-sm font-medium text-[#2C302E]/60 max-w-xl">{description}</p>
+          <div className="text-sm font-medium text-[#2C302E]/60 max-w-xl">{description}</div>
         )}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}

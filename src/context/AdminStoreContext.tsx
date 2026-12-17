@@ -183,7 +183,7 @@ export function orderStatusLabel(status: OrderStatus): string {
   }
 }
 
-export const ROLE_LADDER: AdminRole[] = ['USER', 'EXPERT', 'ADMIN'];
+export const ROLE_LADDER: AdminRole[] = ['CUSTOMER', 'EXPERT', 'ADMIN'];
 
 export function nextRole(role: AdminRole): AdminRole | null {
   const i = ROLE_LADDER.indexOf(role);
