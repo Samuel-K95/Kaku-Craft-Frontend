@@ -35,7 +35,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
       <HeroSection onExploreClick={onExploreClick} />
       <SpecialOccasions />
       <InteractiveLineup products={products} onSelectProduct={onSelectProduct} />
-      <TikTokSpotlight />
+      {/* <TikTokSpotlight /> */}
       <NewArrivals
         products={products}
         onSelectProduct={onSelectProduct}

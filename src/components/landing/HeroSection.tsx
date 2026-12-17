@@ -3,7 +3,7 @@
 // ============================================================================
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useEffect, useRef } from 'react';
 import Image from 'next/image';
 import { Scissors, ArrowRight } from 'lucide-react';
 import { useIsMobile } from '@/hooks/useMediaQuery';
@@ -20,37 +20,68 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
 }) => {
   const isMobile = useIsMobile();
   const prefersReducedMotion = usePrefersReducedMotion();
-  const [mousePos, setMousePos] = useState({ x: 0, y: 0, tiltX: 0, tiltY: 0 });
   const heroRef = useRef<HTMLElement>(null);
 
+  // Parallax writes CSS variables (--mx/--my/--tx/--ty) straight to the section,
+  // at most once per frame, so mouse movement never re-renders React.
   useEffect(() => {
-    if (isMobile || prefersReducedMotion) {
-      setMousePos({ x: 0, y: 0, tiltX: 0, tiltY: 0 });
-      return;
-    }
-    const handleMouseMove = (e: MouseEvent) => {
-      if (!heroRef.current) return;
-      const { innerWidth, innerHeight } = window;
-      
-      const rawX = (e.clientX - innerWidth / 2);
-      const rawY = (e.clientY - innerHeight / 2);
+    const el = heroRef.current;
+    if (!el) return;
 
-      const x = rawX / 18; 
-      const y = rawY / 18;
-      const tiltX = -(rawY / innerHeight) * 24;
-      const tiltY = (rawX / innerWidth) * 24;
-
-      setMousePos({ x, y, tiltX, tiltY });
+    const setVars = (x: number, y: number, tiltX: number, tiltY: number) => {
+      el.style.setProperty('--mx', x.toFixed(2));
+      el.style.setProperty('--my', y.toFixed(2));
+      el.style.setProperty('--tx', tiltX.toFixed(2));
+      el.style.setProperty('--ty', tiltY.toFixed(2));
     };
 
-    window.addEventListener('mousemove', handleMouseMove);
-    return () => window.removeEventListener('mousemove', handleMouseMove);
+    if (isMobile || prefersReducedMotion) {
+      setVars(0, 0, 0, 0);
+      return;
+    }
+
+    let inView = true;
+    const observer = new IntersectionObserver(([entry]) => {
+      inView = entry.isIntersecting;
+    });
+    observer.observe(el);
+
+    let raf = 0;
+    let lastX = 0;
+    let lastY = 0;
+
+    const apply = () => {
+      raf = 0;
+      const { innerWidth, innerHeight } = window;
+      const rawX = lastX - innerWidth / 2;
+      const rawY = lastY - innerHeight / 2;
+      setVars(
+        rawX / 18,
+        rawY / 18,
+        -(rawY / innerHeight) * 24,
+        (rawX / innerWidth) * 24
+      );
+    };
+
+    const handleMouseMove = (e: MouseEvent) => {
+      if (!inView) return;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      if (!raf) raf = requestAnimationFrame(apply);
+    };
+
+    window.addEventListener('mousemove', handleMouseMove, { passive: true });
+    return () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+      observer.disconnect();
+      if (raf) cancelAnimationFrame(raf);
+    };
   }, [isMobile, prefersReducedMotion]);
 
   return (
     <section 
       ref={heroRef}
-      className="relative min-h-[100svh] md:min-h-[95vh] flex flex-col justify-between items-center px-4 sm:px-6 md:px-12 overflow-hidden bg-[#FDFBF7]/85 backdrop-blur-md select-none pt-2 md:pt-4 border-b border-[#EFEBE4]/80"
+      className="relative min-h-[100svh] md:min-h-[95vh] flex flex-col justify-between items-center px-4 sm:px-6 md:px-12 overflow-hidden bg-[#FDFBF7]/85 select-none pt-2 md:pt-4 border-b border-[#EFEBE4]/80"
     >
       {/* Micro-grain & Organic Tactile Grid Overlay */}
       <div className="absolute inset-0 opacity-[0.035] pointer-events-none bg-[radial-gradient(#2C302E_1px,transparent_1px)] [background-size:16px_16px]" />
@@ -80,9 +111,10 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
         
         {/* Layer 1: Giant Backdrop Typography */}
         <div 
-          className="absolute inset-0 flex items-center justify-center text-center pointer-events-none z-0 overflow-hidden"
+          className="absolute inset-0 flex items-center justify-center text-center pointer-events-none z-0 overflow-hidden will-change-transform"
           style={{
-            transform: `translate3d(${mousePos.x * -0.45}px, ${mousePos.y * -0.45}px, 0) perspective(1000px) rotateX(${mousePos.tiltX * -0.35}deg) rotateY(${mousePos.tiltY * -0.35}deg)`,
+            transform:
+              'translate3d(calc(var(--mx, 0) * -0.45px), calc(var(--my, 0) * -0.45px), 0) perspective(1000px) rotateX(calc(var(--tx, 0) * -0.35deg)) rotateY(calc(var(--ty, 0) * -0.35deg))',
             transformStyle: 'preserve-3d',
             transition: prefersReducedMotion
               ? undefined
@@ -99,9 +131,10 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
 
         {/* Layer 2: Editorial Floating Badge — lg+ so it doesn’t collide with type mid-width */}
         <div 
-          className="absolute left-4 md:left-12 lg:left-16 top-1/4 -translate-y-1/2 z-10 hidden lg:flex flex-col items-center justify-center pointer-events-none"
+          className="absolute left-4 md:left-12 lg:left-16 top-1/4 -translate-y-1/2 z-10 hidden lg:flex flex-col items-center justify-center pointer-events-none will-change-transform"
           style={{
-            transform: `translate3d(${mousePos.x * -1.2}px, ${mousePos.y * -1.2}px, 0) rotate(${mousePos.x * -0.3 - 12}deg)`,
+            transform:
+              'translate3d(calc(var(--mx, 0) * -1.2px), calc(var(--my, 0) * -1.2px), 0) rotate(calc(var(--mx, 0) * -0.3deg - 12deg))',
             transition: prefersReducedMotion
               ? undefined
               : 'transform 0.22s cubic-bezier(0.16, 1, 0.3, 1)',
@@ -118,9 +151,10 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
 
         {/* Layer 3: Lowered 3D Yarn Spools & Crochet Hooks Cutout Asset */}
         <div 
-          className="absolute inset-x-0 bottom-[-2%] md:bottom-[0%] flex items-end justify-center pointer-events-none z-20"
+          className="absolute inset-x-0 bottom-[-2%] md:bottom-[0%] flex items-end justify-center pointer-events-none z-20 will-change-transform"
           style={{
-            transform: `translate3d(${mousePos.x * 1.3}px, ${mousePos.y * 1.3}px, 0) perspective(1000px) rotateX(${mousePos.tiltX}deg) rotateY(${mousePos.tiltY}deg)`,
+            transform:
+              'translate3d(calc(var(--mx, 0) * 1.3px), calc(var(--my, 0) * 1.3px), 0) perspective(1000px) rotateX(calc(var(--tx, 0) * 1deg)) rotateY(calc(var(--ty, 0) * 1deg))',
             transformStyle: 'preserve-3d',
             transition: prefersReducedMotion
               ? undefined
@@ -131,7 +165,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
             <div 
               className="absolute bottom-4 sm:bottom-8 left-1/2 w-[85%] h-12 bg-[#2C302E]/35 rounded-[100%] filter blur-2xl transform scale-y-50 -z-10 transition-transform duration-150"
               style={{
-                transform: `translateX(-50%) translate3d(${mousePos.x * 0.4}px, 0, 0)`,
+                transform: 'translateX(-50%) translate3d(calc(var(--mx, 0) * 0.4px), 0, 0)',
               }}
             />
             
@@ -148,9 +182,9 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
 
         {/* Layer 4: Editorial Floating Feature Tag — lg+ to avoid type collision */}
         <div 
-          className="absolute right-4 md:right-12 lg:right-16 top-1/3 z-10 hidden lg:block pointer-events-none"
+          className="absolute right-4 md:right-12 lg:right-16 top-1/3 z-10 hidden lg:block pointer-events-none will-change-transform"
           style={{
-            transform: `translate3d(${mousePos.x * 0.85}px, ${mousePos.y * 0.85}px, 0)`,
+            transform: 'translate3d(calc(var(--mx, 0) * 0.85px), calc(var(--my, 0) * 0.85px), 0)',
             transition: prefersReducedMotion
               ? undefined
               : 'transform 0.22s cubic-bezier(0.16, 1, 0.3, 1)',

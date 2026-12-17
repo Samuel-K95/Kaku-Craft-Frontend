@@ -65,6 +65,36 @@ const TITLE_WORD_1 = 'OUR'.split('');
 const TITLE_WORD_2 = 'COLLECTIONS'.split('');
 const TOTAL_LETTERS = TITLE_WORD_1.length + TITLE_WORD_2.length;
 
+/** Higher = more glide/lag behind the wheel; lower = snappier. */
+const SMOOTHING_MS = 110;
+const LETTER_TRAVEL_VH = 55;
+const ITEM_TRAVEL_VH = 45;
+
+const clamp01 = (v: number) => Math.min(Math.max(v, 0), 1);
+const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
+const easeInQuad = (t: number) => t * t;
+const easeInOutSine = (t: number) => -(Math.cos(Math.PI * t) - 1) / 2;
+
+/** 0→1 progress of `value` through [start, end]. */
+const phase = (value: number, start: number, end: number) =>
+  clamp01((value - start) / (end - start));
+
+/**
+ * Overlapping stagger: each of `count` elements animates for `duration` of the
+ * overall progress, with start times spread evenly so the last ends at `end`.
+ */
+function staggerWindow(
+  index: number,
+  count: number,
+  start: number,
+  end: number,
+  duration: number
+): [number, number] {
+  const spread = Math.max(end - start - duration, 0);
+  const s = start + (count > 1 ? (index * spread) / (count - 1) : 0);
+  return [s, s + duration];
+}
+
 const CONTAINER_PRESETS = [
   {
     shape: 'rounded-t-[100px] rounded-b-[32px]',
@@ -155,6 +185,9 @@ function ProductTile({
           </p>
           <p className="text-[10px] font-mono text-[#D4A373] tracking-widest mt-0.5 font-bold">
             {formatEtb(product.price)}
+            {product.originalPrice && product.originalPrice > product.price && (
+              <span className="ml-1.5 line-through opacity-60 font-normal">{formatEtb(product.originalPrice)}</span>
+            )}
           </p>
         </div>
       </div>
@@ -182,128 +215,92 @@ export const InteractiveLineup: React.FC<InteractiveLineupProps> = ({
   const displayProducts = useMemo(() => pickDiverseProducts(products, 5), [products]);
   const totalItems = displayProducts.length;
 
-  const handleScroll = useCallback(() => {
+  const measureProgress = useCallback(() => {
     const el = containerRef.current;
-    if (useStaticLayout || !el) return;
+    if (!el) return null;
     const rect = el.getBoundingClientRect();
     // Map progress to the pinned range only: 0 = panel just stuck, 1 = about to unstick.
     const sticky = el.firstElementChild as HTMLElement | null;
     const stickyTop = sticky ? parseFloat(getComputedStyle(sticky).top) || 0 : 0;
     const pinnedDistance = rect.height - (sticky?.offsetHeight ?? window.innerHeight);
-    if (pinnedDistance > 0) {
-      setTotalProgress(Math.min(Math.max((stickyTop - rect.top) / pinnedDistance, 0), 1));
-    }
-  }, [useStaticLayout]);
+    if (pinnedDistance <= 0) return null;
+    return clamp01((stickyTop - rect.top) / pinnedDistance);
+  }, []);
 
   useEffect(() => {
     if (useStaticLayout) return;
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    window.addEventListener('resize', handleScroll);
-    handleScroll();
-    return () => {
-      window.removeEventListener('scroll', handleScroll);
-      window.removeEventListener('resize', handleScroll);
+
+    // Ease the rendered progress toward the scroll position so wheel steps glide
+    // instead of jumping (frame-rate independent exponential smoothing).
+    let target = measureProgress() ?? 0;
+    let current = target;
+    let raf = 0;
+    let last = 0;
+
+    const tick = (now: number) => {
+      const dt = last ? Math.min(now - last, 64) : 16;
+      last = now;
+      current += (target - current) * (1 - Math.exp(-dt / SMOOTHING_MS));
+      if (Math.abs(target - current) < 0.0004) {
+        current = target;
+        raf = 0;
+        last = 0;
+      } else {
+        raf = requestAnimationFrame(tick);
+      }
+      setTotalProgress(current);
     };
-  }, [handleScroll, useStaticLayout]);
+
+    const onScroll = () => {
+      const next = measureProgress();
+      if (next == null) return;
+      target = next;
+      if (!raf) raf = requestAnimationFrame(tick);
+    };
+
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll);
+    // First frame snaps to the current position (current === target).
+    raf = requestAnimationFrame(tick);
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+      if (raf) cancelAnimationFrame(raf);
+    };
+  }, [measureProgress, useStaticLayout]);
 
   const getLetterStyle = (index: number) => {
-    const enterSlice = 0.36 / TOTAL_LETTERS;
-    const enterStart = index * enterSlice;
-    const enterEnd = enterStart + enterSlice * 0.95;
-    const exitSlice = 0.11 / TOTAL_LETTERS;
-    const exitStart = 0.83 + index * exitSlice;
-    const exitEnd = exitStart + exitSlice * 0.95;
-
-    let translateY = '100vh';
-    let opacity = 0;
-
-    if (totalProgress < enterStart) {
-      translateY = '100vh';
-      opacity = 0;
-    } else if (totalProgress >= enterStart && totalProgress <= enterEnd) {
-      const rawP = (totalProgress - enterStart) / (enterEnd - enterStart);
-      const p = 1 - Math.pow(1 - rawP, 3);
-      translateY = `${(1 - p) * 100}vh`;
-      opacity = p;
-    } else if (totalProgress > enterEnd && totalProgress < exitStart) {
-      translateY = '0vh';
-      opacity = 1;
-    } else if (totalProgress >= exitStart && totalProgress <= exitEnd) {
-      const rawP = (totalProgress - exitStart) / (exitEnd - exitStart);
-      const p = Math.pow(rawP, 3);
-      translateY = `${-p * 100}vh`;
-      opacity = 1 - p;
-    } else {
-      translateY = '-100vh';
-      opacity = 0;
-    }
+    const enter = phase(totalProgress, ...staggerWindow(index, TOTAL_LETTERS, 0, 0.3, 0.12));
+    const exit = phase(totalProgress, ...staggerWindow(index, TOTAL_LETTERS, 0.85, 0.99, 0.07));
+    const pIn = easeOutCubic(enter);
+    const pOut = easeInQuad(exit);
 
     // No CSS transition on scrubbed props — avoids fighting the wheel.
     return {
-      transform: `translate3d(0, ${translateY}, 0)`,
-      opacity,
+      transform: `translate3d(0, ${(1 - pIn) * LETTER_TRAVEL_VH - pOut * LETTER_TRAVEL_VH}vh, 0)`,
+      opacity: pIn * (1 - pOut),
     };
   };
 
   const getItemStyle = (index: number) => {
-    const itemSlice = 0.22 / totalItems;
-    const enterStart = 0.38 + index * itemSlice;
-    const enterEnd = enterStart + itemSlice * 0.95;
-    const exitSlice = 0.12 / totalItems;
-    const exitStart = 0.68 + index * exitSlice;
-    const exitEnd = exitStart + exitSlice * 0.95;
-
-    let translateY = '100vh';
-    let opacity = 0;
-    let scale = 0.88;
-
-    if (totalProgress < enterStart) {
-      translateY = '100vh';
-      opacity = 0;
-      scale = 0.88;
-    } else if (totalProgress >= enterStart && totalProgress <= enterEnd) {
-      const rawP = (totalProgress - enterStart) / (enterEnd - enterStart);
-      const p = 1 - Math.pow(1 - rawP, 3);
-      translateY = `${(1 - p) * 100}vh`;
-      opacity = p;
-      scale = 0.88 + 0.12 * p;
-    } else if (totalProgress > enterEnd && totalProgress < exitStart) {
-      translateY = '0vh';
-      opacity = 1;
-      scale = 1;
-    } else if (totalProgress >= exitStart && totalProgress <= exitEnd) {
-      const rawP = (totalProgress - exitStart) / (exitEnd - exitStart);
-      const p = Math.pow(rawP, 3);
-      translateY = `${-p * 100}vh`;
-      opacity = 1 - p;
-      scale = 1 - 0.12 * p;
-    } else {
-      translateY = '-100vh';
-      opacity = 0;
-      scale = 0.88;
-    }
+    const enter = phase(totalProgress, ...staggerWindow(index, totalItems, 0.32, 0.56, 0.14));
+    const exit = phase(totalProgress, ...staggerWindow(index, totalItems, 0.7, 0.84, 0.08));
+    const pIn = easeOutCubic(enter);
+    const pOut = easeInQuad(exit);
+    const scale = 0.9 + 0.1 * pIn - 0.1 * pOut;
 
     return {
-      transform: `translate3d(0, ${translateY}, 0) scale(${scale})`,
-      opacity,
+      transform: `translate3d(0, ${(1 - pIn) * ITEM_TRAVEL_VH - pOut * ITEM_TRAVEL_VH}vh, 0) scale(${scale})`,
+      opacity: pIn * (1 - pOut),
     };
   };
 
-  let textBlur = 0;
-  let textOpacity = 0.85;
-
-  if (totalProgress >= 0.38 && totalProgress <= 0.60) {
-    const p = (totalProgress - 0.38) / 0.22;
-    textBlur = p * 7;
-    textOpacity = 0.85 - p * 0.45;
-  } else if (totalProgress > 0.60 && totalProgress < 0.68) {
-    textBlur = 7;
-    textOpacity = 0.4;
-  } else if (totalProgress >= 0.68 && totalProgress <= 0.80) {
-    const p = (totalProgress - 0.68) / 0.12;
-    textBlur = 7 * (1 - p);
-    textOpacity = 0.4 + p * 0.45;
-  }
+  // Title softens behind the tiles while they're on stage, then sharpens again.
+  const blurIn = easeInOutSine(phase(totalProgress, 0.32, 0.52));
+  const blurOut = easeInOutSine(phase(totalProgress, 0.7, 0.84));
+  const blurAmount = blurIn * (1 - blurOut);
+  const textBlur = blurAmount * 7;
+  const textOpacity = 0.85 - blurAmount * 0.45;
 
   // ——— Mobile / reduced-motion: static grid, no sticky scroll theater ———
   if (useStaticLayout) {
@@ -394,7 +391,7 @@ export const InteractiveLineup: React.FC<InteractiveLineupProps> = ({
         <div className="relative z-30 flex flex-col items-center space-y-2 mb-2">
           <div className="w-48 h-1.5 bg-[#2C302E]/15 rounded-full overflow-hidden relative">
             <div
-              className="h-full bg-[#B85D43] transition-all duration-100 rounded-full"
+              className="h-full bg-[#B85D43] rounded-full"
               style={{ width: `${Math.round(totalProgress * 100)}%` }}
             />
           </div>

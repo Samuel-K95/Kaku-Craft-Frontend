@@ -70,6 +70,11 @@ const STRANDS: StrandConfig[] = [
   },
 ];
 
+const RENDER_SCALE = 0.5;
+/** Threads drift slowly; 30fps looks identical and halves main-thread cost. */
+const FRAME_INTERVAL_MS = 1000 / 30 - 2;
+const TWIST_ALPHA_BUCKETS = 4;
+
 export const FloatingYarnThreads: React.FC<Partial<FloatingYarnProps>> = ({
   side = 'left',
   color = '#B85D43',
@@ -85,15 +90,16 @@ export const FloatingYarnThreads: React.FC<Partial<FloatingYarnProps>> = ({
     if (!ctx) return;
 
     let animationFrameId: number;
-    let dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
-    let width = (canvas.width = window.innerWidth * dpr);
-    let height = (canvas.height = window.innerHeight * dpr);
+    // The layer is CSS-blurred and 30% opaque, so half resolution is visually
+    // identical and ~4x cheaper than devicePixelRatio (more on retina).
+    const dpr = RENDER_SCALE;
+    let width = (canvas.width = Math.round(window.innerWidth * dpr));
+    let height = (canvas.height = Math.round(window.innerHeight * dpr));
 
     const handleResize = () => {
       if (!canvas) return;
-      dpr = window.devicePixelRatio || 1;
-      width = canvas.width = window.innerWidth * dpr;
-      height = canvas.height = window.innerHeight * dpr;
+      width = canvas.width = Math.round(window.innerWidth * dpr);
+      height = canvas.height = Math.round(window.innerHeight * dpr);
     };
 
     window.addEventListener('resize', handleResize);
@@ -106,11 +112,20 @@ export const FloatingYarnThreads: React.FC<Partial<FloatingYarnProps>> = ({
       return (sin1 + cos1 + sin2) / 3;
     };
 
+    // `time` counts 60fps-equivalent ticks so speed is the same on 60/120/144Hz.
     let time = 0;
+    let lastNow = 0;
+    let lastDraw = 0;
 
-    const render = () => {
+    const render = (now: number) => {
+      animationFrameId = requestAnimationFrame(render);
+      if (now - lastDraw < FRAME_INTERVAL_MS) return;
+      const elapsed = lastNow ? Math.min(now - lastNow, 100) : 16.67;
+      lastNow = now;
+      lastDraw = now;
+      time += elapsed / 16.67;
+
       ctx.clearRect(0, 0, width, height);
-      time += 1;
 
       STRANDS.forEach((strand) => {
         const t = time * strand.speed + strand.seed;
@@ -157,11 +172,13 @@ export const FloatingYarnThreads: React.FC<Partial<FloatingYarnProps>> = ({
           const yc = (nodes[i].y + nodes[i + 1].y) / 2 + 14 * dpr;
           ctx.quadraticCurveTo(nodes[i].x + 8 * dpr, nodes[i].y + 14 * dpr, xc, yc);
         }
+        // Wide soft stroke instead of ctx.filter blur (very slow); the wrapper's
+        // CSS blur softens the edge.
         ctx.strokeStyle = strand.shadowColor;
-        ctx.lineWidth = (strand.radius + 6) * dpr;
+        ctx.lineWidth = (strand.radius + 12) * dpr;
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
-        ctx.filter = 'blur(8px)';
+        ctx.globalAlpha = 0.7;
         ctx.stroke();
         ctx.restore();
 
@@ -181,6 +198,9 @@ export const FloatingYarnThreads: React.FC<Partial<FloatingYarnProps>> = ({
         ctx.stroke();
 
         // 4. LAYER 3: 2-PLY HELICAL TWIST PATTERN
+        // Dots are bucketed by alpha and filled once per bucket instead of once per dot.
+        const twistBuckets = Array.from({ length: TWIST_ALPHA_BUCKETS }, () => new Path2D());
+        const dotRadius = strand.radius * 0.45 * dpr;
         for (let i = 0; i < nodes.length - 1; i += 1) {
           const p1 = nodes[i];
           const p2 = nodes[i + 1];
@@ -199,23 +219,27 @@ export const FloatingYarnThreads: React.FC<Partial<FloatingYarnProps>> = ({
             const twistAlpha = (Math.cos(twistPhase) + 1) / 2;
 
             if (twistAlpha > 0.3) {
-              ctx.beginPath();
-              ctx.arc(
-                curX + nx * twistOffset,
-                curY + ny * twistOffset,
-                strand.radius * 0.45 * dpr,
-                0,
-                Math.PI * 2
+              const bucket = Math.min(
+                Math.floor(((twistAlpha - 0.3) / 0.7) * TWIST_ALPHA_BUCKETS),
+                TWIST_ALPHA_BUCKETS - 1
               );
-              ctx.fillStyle = strand.twistHighlight;
-              ctx.globalAlpha = twistAlpha * 0.65;
-              ctx.fill();
+              const dx = curX + nx * twistOffset;
+              const dy = curY + ny * twistOffset;
+              twistBuckets[bucket].moveTo(dx + dotRadius, dy);
+              twistBuckets[bucket].arc(dx, dy, dotRadius, 0, Math.PI * 2);
             }
           }
         }
+        ctx.fillStyle = strand.twistHighlight;
+        twistBuckets.forEach((path, b) => {
+          const alpha = 0.3 + ((b + 0.5) / TWIST_ALPHA_BUCKETS) * 0.7;
+          ctx.globalAlpha = alpha * 0.65;
+          ctx.fill(path);
+        });
         ctx.globalAlpha = 1.0;
 
         // 5. LAYER 4: MICRO-FIBER TACTILE FUZZ
+        ctx.beginPath();
         for (let i = 2; i < nodes.length - 2; i += 2) {
           if (Math.random() < strand.fuzzDensity) {
             const p = nodes[i];
@@ -224,22 +248,19 @@ export const FloatingYarnThreads: React.FC<Partial<FloatingYarnProps>> = ({
             const fuzzDir = Math.random() > 0.5 ? 1 : -1;
             const fuzzLen = (3 + Math.random() * 8) * dpr;
 
-            ctx.beginPath();
             ctx.moveTo(p.x, p.y);
             ctx.lineTo(
               p.x + nx * fuzzDir * fuzzLen + (Math.random() - 0.5) * 4 * dpr,
               p.y + ny * fuzzDir * fuzzLen + (Math.random() - 0.5) * 4 * dpr
             );
-            ctx.strokeStyle = strand.baseColor;
-            ctx.lineWidth = 1 * dpr;
-            ctx.globalAlpha = 0.4;
-            ctx.stroke();
           }
         }
+        ctx.strokeStyle = strand.baseColor;
+        ctx.lineWidth = Math.max(1 * dpr, 0.75);
+        ctx.globalAlpha = 0.4;
+        ctx.stroke();
         ctx.restore();
       });
-
-      animationFrameId = requestAnimationFrame(render);
     };
 
     animationFrameId = requestAnimationFrame(render);
