@@ -3,7 +3,10 @@
 import React, { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, Play, Clock, AlertCircle } from 'lucide-react';
-import { adminInputClass, adminLabelClass } from '@/components/admin/SlideOverForm';
+import { PayoutStatusBadge } from '@/components/admin/PayoutStatusBadge';
+import { adminInputClass, adminLabelClass } from '@/components/admin/formStyles';
+import { LoadingSpinner, LoadingState } from '@/components/ui/LoadingSpinner';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useAuth } from '@/context/AuthContext';
 import { api, normalizeError } from '@/lib/api';
 import { formatDateOnly } from '@/lib/dates';
@@ -223,22 +226,21 @@ export default function ExpertPage() {
             </button>
           ))}
         </div>
-        <select
-          value={sortMode}
-          onChange={(e) => setSortMode(e.target.value as SortMode)}
-          className="rounded-full bg-[#FDFBF7] border border-[#EFEBE4] px-4 py-2.5 text-[10px] uppercase tracking-widest font-bold text-[#2C302E] focus:outline-none focus:border-[#D4A373]"
-        >
-          <option value="queue">Queue Order</option>
-          <option value="oldest">Oldest First</option>
-          <option value="newest">Newest First</option>
-          <option value="eta">Soonest ETA</option>
-        </select>
+        <Select value={sortMode} onValueChange={(v) => setSortMode(v as SortMode)}>
+          <SelectTrigger variant="pill" aria-label="Sort jobs">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="queue">Queue Order</SelectItem>
+            <SelectItem value="oldest">Oldest First</SelectItem>
+            <SelectItem value="newest">Newest First</SelectItem>
+            <SelectItem value="eta">Soonest ETA</SelectItem>
+          </SelectContent>
+        </Select>
       </div>
 
       <div className="space-y-4">
-        {(isLoading || authLoading) && (
-          <p className="text-sm text-[#2C302E]/50 py-8 text-center">Loading your jobs…</p>
-        )}
+        {(isLoading || authLoading) && <LoadingState label="Loading jobs" className="py-8" />}
         {!isLoading && !authLoading && !isError && myJobs.length === 0 && (
           <div className="rounded-[28px] border border-[#EFEBE4] bg-[#EFEBE4]/40 p-12 text-center">
             <p className="font-serif text-2xl text-[#2C302E]">
@@ -304,7 +306,7 @@ export default function ExpertPage() {
                     {job.size ? ` · ${job.size}` : ''}
                   </p>
                   <p className="text-[10px] uppercase tracking-widest font-bold text-[#2C302E]/50 mt-1">
-                    Qty {job.quantity} · {formatEtb(job.line_total)}
+                    Qty {job.quantity} · line {formatEtb(job.line_total)}
                   </p>
                   <p className="text-xs font-medium text-[#2C302E]/50 mt-2">
                     Ordered {new Date(job.created_at).toLocaleDateString()}
@@ -321,6 +323,16 @@ export default function ExpertPage() {
                       ? `${job.production_days_override}d (override)`
                       : `${job.production_days_base || suggested}d base`}
                   </p>
+                  {job.expert_fee != null && (
+                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                      <span className="font-mono text-sm font-bold text-[#2C302E]">
+                        Your pay {formatEtb(job.expert_fee)}
+                      </span>
+                      {job.expert_payout_status && (
+                        <PayoutStatusBadge status={job.expert_payout_status} forExpert />
+                      )}
+                    </div>
+                  )}
                 </div>
                 <ProdBadge status={status} />
               </div>
@@ -393,7 +405,11 @@ export default function ExpertPage() {
                     }
                     className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#B85D43] text-white text-[10px] uppercase tracking-widest font-bold hover:bg-[#9c4d37] disabled:opacity-50"
                   >
-                    <Play className="w-3.5 h-3.5" />
+                    {busy ? (
+                      <LoadingSpinner size="sm" className="text-white" />
+                    ) : (
+                      <Play className="w-3.5 h-3.5" />
+                    )}
                     {busy ? 'Starting…' : 'Start Making'}
                   </button>
                 )}
@@ -407,8 +423,9 @@ export default function ExpertPage() {
                         days: parseDays(),
                       })
                     }
-                    className="px-4 py-2.5 rounded-full border border-[#2C302E]/15 text-[10px] uppercase tracking-widest font-bold hover:bg-[#FDFBF7] disabled:opacity-50"
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full border border-[#2C302E]/15 text-[10px] uppercase tracking-widest font-bold hover:bg-[#FDFBF7] disabled:opacity-50"
                   >
+                    {busy && <LoadingSpinner size="sm" />}
                     {busy ? 'Saving…' : 'Update Days'}
                   </button>
                 )}
@@ -419,7 +436,11 @@ export default function ExpertPage() {
                     onClick={() => completeMutation.mutate(job.id)}
                     className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#52796F] text-white text-[10px] uppercase tracking-widest font-bold hover:bg-[#3f5c55] disabled:opacity-50"
                   >
-                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    {busy ? (
+                      <LoadingSpinner size="sm" className="text-white" />
+                    ) : (
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                    )}
                     {busy ? 'Finishing…' : 'Mark Finished'}
                   </button>
                 )}

@@ -15,6 +15,7 @@ import {
   Star,
   MessageSquare,
   Scissors,
+  Banknote,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 
@@ -23,6 +24,7 @@ const NAV = [
   { href: '/admin/users', label: 'Users', icon: Users },
   { href: '/admin/products', label: 'Products', icon: Package },
   { href: '/admin/orders', label: 'Orders', icon: ShoppingBag },
+  { href: '/admin/expert-pay', label: 'Expert Pay', icon: Banknote },
   { href: '/admin/custom-orders', label: 'Custom Orders', icon: Scissors },
   { href: '/admin/reviews', label: 'Reviews', icon: Star },
   { href: '/admin/inbox', label: 'Inbox', icon: MessageSquare },

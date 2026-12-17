@@ -8,7 +8,10 @@ export interface ApiCartItem {
   stock_quantity?: number;
   production_days?: number;
   quantity: number;
+  /** Price before any running sale. */
+  list_price?: string;
   unit_price: string;
+  discount_percent?: string;
   subtotal: string;
 }
 
@@ -26,6 +29,9 @@ export interface ApiOrderItem {
   product_name: string;
   size?: string;
   unit_price: string;
+  list_price?: string | null;
+  discount_percent?: string;
+  discount_name?: string;
   quantity: number;
   line_total: string;
   assigned_expert?: number | null;
@@ -42,6 +48,12 @@ export interface ApiOrderItem {
   expert_started_at?: string | null;
   expert_completed_at?: string | null;
   production_status?: 'not_started' | 'in_progress' | 'completed';
+  /** Admin-only; absent for customers. */
+  expert_fee?: string | null;
+  expert_payout_status?: ExpertPayoutStatus;
+  expert_paid_at?: string | null;
+  expert_payment_method?: string;
+  expert_payment_note?: string;
 }
 
 /** Expert desk job = one order line with parent order context. */
@@ -73,14 +85,40 @@ export interface ApiExpertJob {
   expert_completed_at?: string | null;
   production_status?: 'not_started' | 'in_progress' | 'completed';
   created_at: string;
+  expert_fee?: string | null;
+  expert_payout_status?: ExpertPayoutStatus;
+  expert_paid_at?: string | null;
+  expert_payment_method?: string;
+  expert_payment_note?: string;
+}
+
+export type PaymentMethod = 'receipt' | 'bank_transfer' | 'mobile_money' | 'cash' | 'other';
+
+export type OrderChannel =
+  | 'online'
+  | 'phone'
+  | 'instagram'
+  | 'telegram'
+  | 'tiktok'
+  | 'walk_in'
+  | 'other';
+
+export interface ApiOrderCustomer {
+  id: number;
+  full_name: string;
+  /** Empty for offline customers created without a real email. */
+  email: string;
+  phone: string;
 }
 
 export interface ApiPaymentProof {
   id: number;
   order: number;
-  image: string;
+  /** Null for payments an admin recorded without a receipt. */
+  image: string | null;
   amount: string;
   kind: 'deposit' | 'remaining' | 'full';
+  method?: PaymentMethod;
   status: 'pending' | 'approved' | 'rejected';
   customer_note?: string;
   admin_note?: string;
@@ -106,6 +144,9 @@ export interface ApiOrder {
   is_fully_paid: boolean;
   shipping_address: string;
   notes: string;
+  channel?: OrderChannel;
+  customer?: ApiOrderCustomer;
+  placed_by_name?: string | null;
   items: ApiOrderItem[];
   payment_proofs: ApiPaymentProof[];
   production_status?: 'not_started' | 'in_progress' | 'completed';
@@ -159,4 +200,44 @@ export interface ApiCustomOrder {
   payment_proofs: ApiCustomOrderPaymentProof[];
   created_at: string;
   updated_at: string;
+}
+
+export type ExpertPayoutStatus = 'unset' | 'pending' | 'due' | 'paid';
+export type ExpertPaymentMethod = 'cash' | 'bank_transfer' | 'mobile_money' | 'other';
+
+export interface ApiExpertPayout {
+  id: number;
+  order_id: number;
+  order_status: ApiOrder['status'];
+  product_name: string;
+  size?: string;
+  quantity: number;
+  expert_id: number;
+  expert_name: string | null;
+  assigned_at: string | null;
+  expert_completed_at: string | null;
+  production_status: 'not_started' | 'in_progress' | 'completed';
+  expert_fee: string | null;
+  expert_payout_status: ExpertPayoutStatus;
+  expert_paid_at: string | null;
+  paid_by_name: string | null;
+  expert_payment_method: ExpertPaymentMethod | '';
+  expert_payment_note: string;
+}
+
+export interface ApiPayoutTotals {
+  due_total: string;
+  due_count: number;
+  paid_total: string;
+  paid_count: number;
+  pending_total: string;
+  pending_count: number;
+  unset_count: number;
+}
+
+export interface ApiPayoutLedger {
+  summary: ApiPayoutTotals;
+  results: ApiExpertPayout[];
+  /** Admin only: one row per expert. */
+  experts?: (ApiPayoutTotals & { expert_id: number; expert_name: string })[];
 }

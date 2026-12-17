@@ -3,27 +3,45 @@
 import React from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { Scissors } from 'lucide-react';
+import { usePathname } from 'next/navigation';
+import { Banknote, Scissors } from 'lucide-react';
 import { RoleGate } from '@/components/auth/RoleGate';
 import { useAuth } from '@/context/AuthContext';
+import { cn } from '@/lib/utils';
+
+const EXPERT_NAV = [
+  { href: '/expert', label: 'Work Queue', icon: Scissors, exact: true },
+  { href: '/expert/earnings', label: 'Earnings', icon: Banknote, exact: false },
+];
 
 function ExpertShell({ children }: { children: React.ReactNode }) {
   const { user, logout } = useAuth();
+  const pathname = usePathname();
 
   return (
     <main className="relative min-h-screen py-16 px-4 md:px-8 lg:px-12 bg-[#FDFBF7]/70 backdrop-blur-sm text-[#2C302E]">
       <div className="max-w-7xl mx-auto relative z-10">
-        <div className="mb-10 flex flex-col sm:flex-row sm:items-end justify-between gap-6">
+        <div className="mb-8 flex flex-col sm:flex-row sm:items-end justify-between gap-6">
           <div className="space-y-2">
             <div className="inline-flex items-center gap-2 text-[10px] uppercase font-bold tracking-[0.3em] text-[#52796F] bg-[#EFEBE4]/80 px-5 py-2 rounded-full border border-[#EFEBE4]">
               <Scissors className="w-3.5 h-3.5" />
               Expert Desk
             </div>
             <h1 className="font-serif text-4xl sm:text-5xl text-[#2C302E]">
-              Your <span className="italic font-normal text-[#B85D43]">Work Queue.</span>
+              {pathname.startsWith('/expert/earnings') ? (
+                <>
+                  Your <span className="italic font-normal text-[#B85D43]">Earnings.</span>
+                </>
+              ) : (
+                <>
+                  Your <span className="italic font-normal text-[#B85D43]">Work Queue.</span>
+                </>
+              )}
             </h1>
             <p className="text-sm font-medium text-[#2C302E]/60 max-w-lg">
-              Start making, set how many days you need, and mark pieces finished when ready.
+              {pathname.startsWith('/expert/earnings')
+                ? 'Track what you are owed and what has already been paid for finished pieces.'
+                : 'Start making, set how many days you need, and mark pieces finished when ready.'}
             </p>
           </div>
 
@@ -64,6 +82,29 @@ function ExpertShell({ children }: { children: React.ReactNode }) {
               </button>
             </div>
           </div>
+        </div>
+
+        <div className="inline-flex items-center gap-1.5 p-1.5 rounded-full bg-[#EFEBE4]/85 border border-[#EFEBE4] mb-8">
+          {EXPERT_NAV.map((item) => {
+            const active = item.exact
+              ? pathname === item.href
+              : pathname === item.href || pathname.startsWith(item.href + '/');
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={cn(
+                  'inline-flex items-center gap-2 px-4 py-2 rounded-full text-[10px] uppercase tracking-widest font-bold transition-colors',
+                  active
+                    ? 'bg-[#B85D43] text-white shadow-sm'
+                    : 'text-[#2C302E]/70 hover:bg-[#FDFBF7]'
+                )}
+              >
+                <item.icon className="size-3.5" />
+                {item.label}
+              </Link>
+            );
+          })}
         </div>
 
         {children}

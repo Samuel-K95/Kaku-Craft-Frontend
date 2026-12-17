@@ -30,7 +30,7 @@ export const RoleBadge: React.FC<{ role: AdminRole }> = ({ role }) => {
   const styles: Record<AdminRole, string> = {
     ADMIN: 'bg-[#B85D43] text-white',
     EXPERT: 'bg-[#52796F]/15 text-[#52796F]',
-    USER: 'bg-[#EFEBE4] text-[#2C302E]',
+    CUSTOMER: 'bg-[#EFEBE4] text-[#2C302E]',
   };
   return (
     <span

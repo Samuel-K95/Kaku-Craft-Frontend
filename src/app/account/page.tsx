@@ -29,6 +29,7 @@ import { ApiTelegramLink } from '@/types/notifications';
 import { ApiWishlistItem } from '@/types/reviews';
 import { InboxPanel } from '@/components/messaging/InboxPanel';
 import { PaymentMethodPicker } from '@/components/checkout/PaymentMethodPicker';
+import { LoadingSpinner, LoadingState } from '@/components/ui/LoadingSpinner';
 import { Send } from 'lucide-react';
 
 type TabView = 'orders' | 'custom' | 'wishlist' | 'messages' | 'profile';
@@ -331,7 +332,7 @@ export default function AccountPage() {
   if (authLoading) {
     return (
       <main className="min-h-[70vh] flex items-center justify-center">
-        <p className="font-serif text-lg text-[#2C302E]/60 animate-pulse">Loading Account...</p>
+        <LoadingState label="Loading account" />
       </main>
     );
   }
@@ -455,7 +456,7 @@ export default function AccountPage() {
                 </div>
 
                 {ordersLoading ? (
-                  <p className="text-sm text-[#2C302E]/60 animate-pulse">Loading orders...</p>
+                  <LoadingState label="Loading orders" className="py-10" />
                 ) : ordersError ? (
                   <div className="rounded-[28px] border border-[#B85D43]/20 bg-[#B85D43]/10 p-8 text-center space-y-3">
                     <p className="text-sm font-medium text-[#B85D43]">Couldn’t load orders.</p>
@@ -629,9 +630,7 @@ export default function AccountPage() {
 
             {activeTab === 'wishlist' && (
               <div className="space-y-4">
-                {wishlistLoading && (
-                  <p className="text-sm text-[#2C302E]/50">Loading wishlist…</p>
-                )}
+                {wishlistLoading && <LoadingState label="Loading wishlist" className="py-10" />}
                 {wishlistError && (
                   <div className="rounded-[28px] border border-[#B85D43]/20 bg-[#B85D43]/10 p-6 text-center space-y-2">
                     <p className="text-sm text-[#B85D43]">Couldn’t load wishlist.</p>
@@ -720,7 +719,7 @@ export default function AccountPage() {
                 </div>
 
                 {customLoading ? (
-                  <p className="text-sm text-[#2C302E]/60 animate-pulse">Loading bespoke orders...</p>
+                  <LoadingState label="Loading custom orders" className="py-10" />
                 ) : customError ? (
                   <div className="rounded-[28px] border border-[#B85D43]/20 bg-[#B85D43]/10 p-8 text-center space-y-3">
                     <p className="text-sm font-medium text-[#B85D43]">Couldn’t load custom orders.</p>
@@ -814,8 +813,11 @@ export default function AccountPage() {
                                       confirmQuoteMutation.mutate(order.id);
                                     }}
                                     disabled={confirmQuoteMutation.isPending}
-                                    className="bg-[#B85D43] text-white px-6 py-3 rounded-full text-[10px] font-bold tracking-widest uppercase hover:bg-[#9c4d37] transition-colors disabled:opacity-50"
+                                    className="inline-flex items-center justify-center gap-2 bg-[#B85D43] text-white px-6 py-3 rounded-full text-[10px] font-bold tracking-widest uppercase hover:bg-[#9c4d37] transition-colors disabled:opacity-50"
                                   >
+                                    {confirmQuoteMutation.isPending && (
+                                      <LoadingSpinner size="sm" className="text-white" />
+                                    )}
                                     Accept & Confirm Quote
                                   </button>
                                 )}
@@ -1060,8 +1062,9 @@ export default function AccountPage() {
                         type="button"
                         onClick={() => disconnectTelegramMutation.mutate()}
                         disabled={disconnectTelegramMutation.isPending}
-                        className="px-4 py-2 rounded-full border border-[#B85D43]/30 text-[#B85D43] text-[10px] font-bold tracking-widest uppercase hover:bg-[#B85D43] hover:text-white transition-colors shrink-0"
+                        className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-full border border-[#B85D43]/30 text-[#B85D43] text-[10px] font-bold tracking-widest uppercase hover:bg-[#B85D43] hover:text-white transition-colors shrink-0"
                       >
+                        {disconnectTelegramMutation.isPending && <LoadingSpinner size="sm" />}
                         Disconnect
                       </button>
                     </div>
@@ -1095,9 +1098,10 @@ export default function AccountPage() {
                         <button
                           type="button"
                           disabled
-                          className="px-6 py-3 rounded-full bg-[#2C302E]/20 text-white text-[10px] font-bold uppercase tracking-widest"
+                          aria-label="Loading Telegram link"
+                          className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-[#2C302E]/20 text-white"
                         >
-                          Loading link...
+                          <LoadingSpinner size="sm" className="text-white" />
                         </button>
                       )}
                     </div>
@@ -1195,9 +1199,16 @@ export default function AccountPage() {
             <button
               onClick={handleSubmitProof}
               disabled={!proofFile || proofLoading}
-              className="w-full bg-[#B85D43] text-white py-4 rounded-full font-bold text-xs uppercase tracking-widest hover:bg-[#9c4d37] transition-colors disabled:opacity-50"
+              className="w-full inline-flex items-center justify-center gap-2 bg-[#B85D43] text-white py-4 rounded-full font-bold text-xs uppercase tracking-widest hover:bg-[#9c4d37] transition-colors disabled:opacity-50"
             >
-              {proofLoading ? 'Uploading...' : 'Submit for Review'}
+              {proofLoading ? (
+                <>
+                  <LoadingSpinner size="sm" className="text-white" />
+                  Uploading…
+                </>
+              ) : (
+                'Submit for Review'
+              )}
             </button>
           </div>
         </div>
