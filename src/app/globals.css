@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "tw-animate-css";
 
 :root {
   --background: #fdfbf7;
@@ -7,11 +8,49 @@
   --terracotta: #b85d43;
   --sand: #d4a373;
   --sage: #52796f;
+
+  /* shadcn/ui tokens mapped onto the Kaku palette */
+  --card: #fdfbf7;
+  --card-foreground: #2c302e;
+  --popover: #fdfbf7;
+  --popover-foreground: #2c302e;
+  --primary: #b85d43;
+  --primary-foreground: #ffffff;
+  --secondary: #efebe4;
+  --secondary-foreground: #2c302e;
+  --muted: #efebe4;
+  --muted-foreground: rgb(44 48 46 / 0.6);
+  --accent: #efebe4;
+  --accent-foreground: #2c302e;
+  --destructive: #b85d43;
+  --border: #efebe4;
+  --input: #efebe4;
+  --ring: #d4a373;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-clay: var(--clay);
+  --color-terracotta: var(--terracotta);
+  --color-sand: var(--sand);
+  --color-sage: var(--sage);
 }
 
 body {
