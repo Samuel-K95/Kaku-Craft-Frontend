@@ -47,7 +47,7 @@ export function AppLayoutShell({ children }: { children: React.ReactNode }) {
         {children}
       </div>
       {isCustomerPage && <Footer />}
-      {isCustomerPage && !isAuthPage && <FaqAssistantWidget />}
+      <FaqAssistantWidget />
     </>
   );
 }

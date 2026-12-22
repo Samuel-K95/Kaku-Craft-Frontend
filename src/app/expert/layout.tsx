@@ -52,6 +52,7 @@ function ExpertShell({ children }: { children: React.ReactNode }) {
                   src={user.avatarUrl}
                   alt={user?.fullName || 'Expert'}
                   fill
+                  sizes="48px"
                   className="object-cover"
                 />
               ) : (

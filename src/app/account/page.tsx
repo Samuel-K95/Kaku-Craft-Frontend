@@ -16,6 +16,7 @@ import { InboxPanel } from '@/components/messaging/InboxPanel';
 import { LoadingState } from '@/components/ui/LoadingSpinner';
 import { useAuth } from '@/context/AuthContext';
 import { api, normalizeError } from '@/lib/api';
+import { asArray } from '@/lib/asArray';
 import { getPaymentMethod, PaymentMethodId } from '@/lib/payment-methods';
 import { toast } from '@/lib/toast';
 import type { ApiTelegramLink } from '@/types/notifications';
@@ -104,7 +105,7 @@ export default function AccountPage() {
     refetch: refetchOrders,
   } = useQuery<ApiOrder[]>({
     queryKey: ['orders'],
-    queryFn: () => api.get<ApiOrder[]>('/orders/'),
+    queryFn: async () => asArray<ApiOrder>(await api.get('/orders/')),
     enabled: isAuthenticated,
     staleTime: 30 * 1000,
   });
@@ -116,7 +117,7 @@ export default function AccountPage() {
     refetch: refetchWishlist,
   } = useQuery<ApiWishlistItem[]>({
     queryKey: ['wishlist'],
-    queryFn: () => api.get<ApiWishlistItem[]>('/reviews/wishlist/'),
+    queryFn: async () => asArray<ApiWishlistItem>(await api.get('/reviews/wishlist/')),
     enabled: isAuthenticated,
   });
 
@@ -136,7 +137,7 @@ export default function AccountPage() {
     refetch: refetchCustom,
   } = useQuery<ApiCustomOrder[]>({
     queryKey: ['custom-orders'],
-    queryFn: () => api.get<ApiCustomOrder[]>('/orders/custom/'),
+    queryFn: async () => asArray<ApiCustomOrder>(await api.get('/orders/custom/')),
     enabled: isAuthenticated,
     staleTime: 30 * 1000,
   });

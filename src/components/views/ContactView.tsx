@@ -403,7 +403,7 @@ export const ContactView: React.FC = () => {
             Contact Us Directly
           </p>
           <p className="text-xs text-[#2C302E]/60 uppercase tracking-widest font-mono font-bold">
-            contact@kakucraft.com • Addis Ababa, Ethiopia
+            contact@kekucraft.com • Addis Ababa, Ethiopia
           </p>
         </div>
       </div>

@@ -374,6 +374,7 @@ export default function AdminNewOrderPage() {
                             src={line.product.images?.[0]?.image || FALLBACK_PRODUCT_IMAGE}
                             alt={line.product.name}
                             fill
+                            sizes="48px"
                             className="object-cover"
                           />
                         </div>
@@ -489,6 +490,7 @@ export default function AdminNewOrderPage() {
                         src={p.images?.[0]?.image || FALLBACK_PRODUCT_IMAGE}
                         alt={p.name}
                         fill
+                        sizes="40px"
                         className="object-cover"
                       />
                     </div>

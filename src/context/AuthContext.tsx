@@ -21,12 +21,19 @@ interface AuthContextValue {
   login: (
     email: string,
     password: string
-  ) => Promise<{ ok: true; user: AuthUser } | { ok: false; error: string }>;
+  ) => Promise<
+    | { ok: true; user: AuthUser }
+    | { ok: false; error: string; code?: string }
+  >;
   register: (data: {
     fullName: string;
     email: string;
     password: string;
-  }) => Promise<{ ok: true; user?: AuthUser } | { ok: false; error: string }>;
+  }) => Promise<
+    | { ok: true; needsVerification: true; email: string }
+    | { ok: true; user: AuthUser }
+    | { ok: false; error: string }
+  >;
   logout: () => void;
   refreshProfile: () => Promise<void>;
   impersonate: (
@@ -109,16 +116,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       });
       const data = (await res.json().catch(() => ({}))) as {
         user?: BackendUserPayload;
-        detail?: string;
+        detail?: string | { detail?: string; code?: string };
+        code?: string;
       };
       if (!res.ok || !data.user) {
-        return {
-          ok: false as const,
-          error:
-            typeof data.detail === 'string'
-              ? data.detail
-              : normalizeError(new ApiError('Login failed', res.status, data)),
-        };
+        const nested =
+          data.detail && typeof data.detail === 'object' ? data.detail : null;
+        const error =
+          typeof data.detail === 'string'
+            ? data.detail
+            : typeof nested?.detail === 'string'
+              ? nested.detail
+              : normalizeError(new ApiError('Login failed', res.status, data));
+        const code =
+          (typeof nested?.code === 'string' && nested.code) ||
+          (typeof data.code === 'string' && data.code) ||
+          undefined;
+        return { ok: false as const, error, code };
       }
       wipeLegacyTokenStorage();
       const loggedInUser = mapBackendUser(data.user);
@@ -157,8 +171,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const payload = (await res.json().catch(() => ({}))) as {
           user?: BackendUserPayload;
           detail?: string;
+          email?: string;
+          needs_verification?: boolean;
         };
-        if (!res.ok || !payload.user) {
+        if (!res.ok) {
           return {
             ok: false as const,
             error:
@@ -167,11 +183,24 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 : normalizeError(new ApiError('Register failed', res.status, payload)),
           };
         }
-        wipeLegacyTokenStorage();
-        const loggedInUser = mapBackendUser(payload.user);
-        setUser(loggedInUser);
-        setIsImpersonating(false);
-        return { ok: true as const, user: loggedInUser };
+        if (payload.needs_verification) {
+          return {
+            ok: true as const,
+            needsVerification: true as const,
+            email: payload.email || email,
+          };
+        }
+        if (payload.user) {
+          wipeLegacyTokenStorage();
+          const loggedInUser = mapBackendUser(payload.user);
+          setUser(loggedInUser);
+          setIsImpersonating(false);
+          return { ok: true as const, user: loggedInUser };
+        }
+        return {
+          ok: false as const,
+          error: 'Unexpected response from registration.',
+        };
       } catch (err) {
         return { ok: false as const, error: normalizeError(err) };
       }

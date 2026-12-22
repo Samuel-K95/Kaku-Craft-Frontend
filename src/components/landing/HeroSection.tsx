@@ -122,7 +122,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
           }}
         >
           <h1 className="font-serif font-black text-[17vw] lg:text-[18vw] leading-[0.88] text-[#B85D43] opacity-95 uppercase drop-shadow-md flex flex-col items-center justify-center select-none will-change-transform">
-            <span className="block tracking-[-0.04em]">KAKU</span>
+            <span className="block tracking-[-0.04em]">KEKU</span>
             <span className="block tracking-[-0.02em] -mt-[1.5vw] md:-mt-[2vw] lg:-mt-[2.2vw]">
               CRAFT
             </span>

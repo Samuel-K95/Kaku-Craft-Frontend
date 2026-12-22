@@ -36,9 +36,10 @@ function SignInForm() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [needsVerification, setNeedsVerification] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [resending, setResending] = useState(false);
 
-  // Already signed in (cookie session) → send to next or role home.
   useEffect(() => {
     if (authLoading || !isAuthenticated || !user) return;
     const next = safeNextPath(searchParams.get('next'));
@@ -68,17 +69,47 @@ function SignInForm() {
     setEmail(selectedEmail);
     setPassword(selectedPassword);
     setError('');
+    setNeedsVerification(false);
+  };
+
+  const handleResend = async () => {
+    if (!email.trim()) return;
+    setResending(true);
+    try {
+      const res = await fetch('/api/auth/resend-verification', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: email.trim() }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { detail?: string };
+      toast.success(
+        typeof data.detail === 'string'
+          ? data.detail
+          : 'If that account needs verification, a new link was sent.',
+        'Check your inbox'
+      );
+    } catch {
+      toast.error('Could not resend verification email.', 'Try again');
+    } finally {
+      setResending(false);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setNeedsVerification(false);
     setLoading(true);
     const result = await login(email, password);
     setLoading(false);
     if (!result.ok) {
       setError(result.error);
-      toast.error(result.error, 'Sign in failed');
+      if (result.code === 'email_not_verified') {
+        setNeedsVerification(true);
+        toast.info('Verify your email to continue.', 'Almost there');
+      } else {
+        toast.error(result.error, 'Sign in failed');
+      }
       return;
     }
     toast.success('Welcome back to the studio.', 'Signed in');
@@ -116,7 +147,7 @@ function SignInForm() {
           <ArrowLeft className="w-3.5 h-3.5 transition-transform group-hover:-translate-x-1" />
           Back to Studio
         </Link>
-        <span className="font-serif italic text-sm text-[#D4A373]">Kaku Craft</span>
+        <span className="font-serif italic text-sm text-[#D4A373]">Keku Craft</span>
       </div>
 
       <div className="text-center mb-8 space-y-2">
@@ -128,7 +159,7 @@ function SignInForm() {
         </h1>
         <p className="text-sm font-medium text-[#2C302E]/60">
           {returningToCheckout
-            ? 'Sign in to place your order. Your cart is saved — we\'ll return you to checkout.'
+            ? "Sign in to place your order. Your cart is saved — we'll return you to checkout."
             : 'Access your orders, custom requests, and account.'}
         </p>
       </div>
@@ -138,8 +169,18 @@ function SignInForm() {
         className="space-y-5 bg-[#EFEBE4]/80 backdrop-blur-md p-8 sm:p-10 rounded-[36px] border border-[#EFEBE4] shadow-sm"
       >
         {error && (
-          <div className="rounded-2xl bg-[#B85D43]/10 border border-[#B85D43]/20 px-4 py-3 text-xs font-medium text-[#B85D43]">
-            {error}
+          <div className="rounded-2xl bg-[#B85D43]/10 border border-[#B85D43]/20 px-4 py-3 text-xs font-medium text-[#B85D43] space-y-2">
+            <p>{error}</p>
+            {needsVerification && (
+              <button
+                type="button"
+                onClick={() => void handleResend()}
+                disabled={resending}
+                className="underline underline-offset-2 font-semibold hover:opacity-80 disabled:opacity-50"
+              >
+                {resending ? 'Sending…' : 'Resend verification email'}
+              </button>
+            )}
           </div>
         )}
 
@@ -158,9 +199,17 @@ function SignInForm() {
         </div>
 
         <div className="space-y-2">
-          <label className="text-[10px] uppercase tracking-[0.2em] font-bold text-[#2C302E]">
-            Password
-          </label>
+          <div className="flex items-center justify-between gap-3">
+            <label className="text-[10px] uppercase tracking-[0.2em] font-bold text-[#2C302E]">
+              Password
+            </label>
+            <Link
+              href="/forgot-password"
+              className="text-[10px] uppercase tracking-widest font-bold text-[#B85D43] hover:opacity-80"
+            >
+              Forgot password?
+            </Link>
+          </div>
           <input
             type="password"
             value={password}

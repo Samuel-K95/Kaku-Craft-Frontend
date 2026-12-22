@@ -8,6 +8,7 @@ import { Bell, Check, CheckCheck, Clock, Package, Sparkles, X, MessageSquare, Al
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { useAuth } from '@/context/AuthContext';
 import { api, normalizeError } from '@/lib/api';
+import { asArray } from '@/lib/asArray';
 import { toast } from '@/lib/toast';
 import { ApiNotification } from '@/types/notifications';
 
@@ -55,7 +56,7 @@ export const NotificationMenu: React.FC = () => {
     refetch: refetchNotifications,
   } = useQuery<ApiNotification[]>({
     queryKey: ['notifications'],
-    queryFn: () => api.get<ApiNotification[]>('/notifications/'),
+    queryFn: async () => asArray<ApiNotification>(await api.get('/notifications/')),
     enabled: isAuthenticated,
     refetchInterval: 15 * 1000, // poll every 15s in background
   });

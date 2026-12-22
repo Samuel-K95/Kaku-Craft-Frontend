@@ -58,7 +58,7 @@ export const Footer: React.FC = () => {
       </div>
 
       <div className="max-w-7xl mx-auto pt-8 flex flex-col sm:flex-row justify-between items-center text-[10px] text-white/40 font-mono">
-        <p>© {new Date().getFullYear()} KAKU CRAFT ETHIOPIA. ALL RIGHTS RESERVED.</p>
+        <p>© {new Date().getFullYear()} KEKU CRAFT ETHIOPIA. ALL RIGHTS RESERVED.</p>
         <p className="mt-2 sm:mt-0">HONORING TRADITIONAL ETHIOPIAN TEXTILE ARTISTRY</p>
       </div>
     </footer>

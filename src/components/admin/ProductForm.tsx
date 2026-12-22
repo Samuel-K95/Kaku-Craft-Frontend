@@ -9,6 +9,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { api, normalizeError } from '@/lib/api';
+import { asArray } from '@/lib/asArray';
 import { toast } from '@/lib/toast';
 import { isClothingCategory } from '@/lib/clothing';
 import {
@@ -25,11 +26,7 @@ export function useAdminCategoriesQuery() {
   return useQuery({
     queryKey: ['admin-categories'],
     queryFn: async () => {
-      const data = await api.get<ApiCategory[]>('/products/categories/');
-      if (!Array.isArray(data)) {
-        throw new Error('Unexpected categories response from API.');
-      }
-      return data;
+      return asArray<ApiCategory>(await api.get('/products/categories/'));
     },
     staleTime: 30 * 1000,
     retry: 2,
@@ -152,7 +149,7 @@ export const ProductForm: React.FC<ProductFormProps> = ({
             {draft.slug ? ` · ${draft.slug}` : ''}
           </p>
           <div className="relative mt-2 w-full aspect-[4/3] rounded-2xl overflow-hidden bg-[#EFEBE4]">
-            <Image src={draft.image} alt={draft.name} fill className="object-cover" />
+            <Image src={draft.image} alt={draft.name} fill sizes="(max-width: 768px) 100vw, 480px" className="object-cover" />
           </div>
         </div>
       )}

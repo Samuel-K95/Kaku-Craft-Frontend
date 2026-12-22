@@ -11,6 +11,7 @@ import { ConfirmDialog } from '@/components/admin/ConfirmDialog';
 import { LoadingState } from '@/components/ui/LoadingSpinner';
 import { useAuth } from '@/context/AuthContext';
 import { api, normalizeError } from '@/lib/api';
+import { asArray } from '@/lib/asArray';
 import { toast } from '@/lib/toast';
 import { ApiManagedUser } from '@/types/discounts';
 import { isAdminUser, isExpertUser } from '@/lib/roles';
@@ -85,12 +86,12 @@ export default function AdminUsersPage() {
 
   const { data: users = [], isLoading } = useQuery({
     queryKey: ['admin-users', roleFilter, search],
-    queryFn: () => {
+    queryFn: async () => {
       const q = new URLSearchParams();
       if (roleFilter !== 'all') q.set('role', roleFilter);
       if (search.trim()) q.set('search', search.trim());
       const qs = q.toString();
-      return api.get<ApiManagedUser[]>(`/users/manage/${qs ? `?${qs}` : ''}`);
+      return asArray<ApiManagedUser>(await api.get(`/users/manage/${qs ? `?${qs}` : ''}`));
     },
   });
 
@@ -198,6 +199,7 @@ export default function AdminUsersPage() {
                             src={u.profile_picture || 'https://i.pravatar.cc/150'}
                             alt={u.full_name}
                             fill
+                            sizes="40px"
                             className="object-cover"
                           />
                         </div>

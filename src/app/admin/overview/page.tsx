@@ -10,6 +10,7 @@ import { StatCard } from '@/components/admin/StatCard';
 import { PeriodFilter, PeriodKey, getPeriodRange } from '@/components/admin/PeriodFilter';
 import { StatusBadge } from '@/components/admin/StatusBadge';
 import { api } from '@/lib/api';
+import { asArray } from '@/lib/asArray';
 import { ApiOrder } from '@/types/orders';
 import { ApiProduct } from '@/types/products';
 import { OrderStatus } from '@/types';
@@ -50,19 +51,19 @@ export default function AdminOverviewPage() {
 
   const { data: orders = [], isLoading: ordersLoading } = useQuery<ApiOrder[]>({
     queryKey: ['admin-orders'],
-    queryFn: () => api.get<ApiOrder[]>('/orders/'),
+    queryFn: async () => asArray<ApiOrder>(await api.get('/orders/')),
     staleTime: 15 * 1000,
   });
 
   const { data: serverProducts = [], isLoading: productsLoading } = useQuery<ApiProduct[]>({
     queryKey: ['admin-products'],
-    queryFn: () => api.get<ApiProduct[]>('/products/items/'),
+    queryFn: async () => asArray<ApiProduct>(await api.get('/products/items/')),
     staleTime: 30 * 1000,
   });
 
   const { data: experts = [] } = useQuery({
     queryKey: ['admin-experts'],
-    queryFn: () => api.get<{ id: number }[]>('/users/manage/?role=expert'),
+    queryFn: async () => asArray<{ id: number }>(await api.get('/users/manage/?role=expert')),
   });
 
   const filteredOrders = useMemo(

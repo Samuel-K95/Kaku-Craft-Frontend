@@ -2,8 +2,7 @@ import { isClothingCategory } from '@/lib/clothing';
 import { ApiCategory, ApiProduct, ApiProductSize } from '@/types/products';
 
 export const CLOTHING_SIZES: ApiProductSize[] = ['Medium', 'Large', 'XL', 'XXL'];
-export const FALLBACK_PRODUCT_IMAGE =
-  'https://images.unsplash.com/photo-1434389677669-e08b4cac3105?q=80&w=900&auto=format&fit=crop';
+export const FALLBACK_PRODUCT_IMAGE = '/product-placeholder.jpg';
 
 export type SizeStockMap = Record<ApiProductSize, number>;
 
@@ -98,7 +97,10 @@ export function mapApiProduct(p: ApiProduct): ProductRow {
     name: p.name,
     description: p.description || '',
     price: typeof p.price === 'string' ? parseFloat(p.price) : p.price,
-    image: p.images?.[0]?.image || FALLBACK_PRODUCT_IMAGE,
+    image:
+      p.images?.find((img) => img.is_primary)?.image ||
+      p.images?.[0]?.image ||
+      FALLBACK_PRODUCT_IMAGE,
     categoryId: String(p.category),
     categorySlug: p.category_slug,
     categoryName: p.category_name || 'Uncategorized',

@@ -113,5 +113,5 @@ export function lineNeedsExpert(order: ApiOrder, item: ApiOrderItem): boolean {
 }
 
 export function orderNumber(id: number): string {
-  return `#ORD-KAKU-${id}`;
+  return `#ORD-KEKU-${id}`;
 }

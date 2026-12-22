@@ -289,7 +289,7 @@ function AdminProductsStudio() {
                       <td className="px-6 py-4">
                         <div className="flex items-center gap-3 min-w-0">
                           <div className="relative w-12 h-14 rounded-t-[18px] rounded-b-[10px] overflow-hidden border border-[#EFEBE4] shrink-0 bg-[#EFEBE4]">
-                            <Image src={p.image} alt={p.name} fill className="object-cover" />
+                            <Image src={p.image} alt={p.name} fill sizes="48px" className="object-cover" />
                           </div>
                           <div className="min-w-0">
                             <p className="font-serif text-base font-bold text-[#2C302E] truncate">

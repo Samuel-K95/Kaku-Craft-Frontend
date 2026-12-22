@@ -46,6 +46,10 @@ const nextConfig: NextConfig = {
     ];
   },
   images: {
+    // Fetch Cloudinary (and other remotes) in the browser. The built-in optimizer
+    // was timing out on slow upstream responses and leaving product photos blank.
+    loader: 'custom',
+    loaderFile: './src/lib/cloudinaryLoader.ts',
     remotePatterns: [
       {
         protocol: 'https',

@@ -65,7 +65,7 @@ export function OrdersSection({
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between mb-5 pb-5 border-b border-[#EFEBE4]">
                   <div className="min-w-0">
                     <p className="font-mono text-xs font-bold tracking-widest uppercase text-[#B85D43]">
-                      #ORD-KAKU-{order.id}
+                      #ORD-KEKU-{order.id}
                     </p>
                     <p className="text-xs font-medium text-[#2C302E]/50 mt-1">
                       {new Date(order.created_at).toLocaleDateString('en-US', {

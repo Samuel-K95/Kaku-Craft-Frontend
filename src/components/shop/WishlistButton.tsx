@@ -6,6 +6,7 @@ import { Heart } from 'lucide-react';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { useAuth } from '@/context/AuthContext';
 import { api, normalizeError } from '@/lib/api';
+import { asArray } from '@/lib/asArray';
 import { toast } from '@/lib/toast';
 import { ApiWishlistItem } from '@/types/reviews';
 
@@ -31,7 +32,7 @@ export const WishlistButton: React.FC<{
 
   const { data: wishlist = [] } = useQuery({
     queryKey: ['wishlist'],
-    queryFn: () => api.get<ApiWishlistItem[]>('/reviews/wishlist/'),
+    queryFn: async () => asArray<ApiWishlistItem>(await api.get('/reviews/wishlist/')),
     enabled: isAuthenticated && numericId != null,
   });
 

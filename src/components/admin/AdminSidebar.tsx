@@ -49,6 +49,7 @@ export const AdminSidebar: React.FC = () => {
               src={user?.avatarUrl || 'https://i.pravatar.cc/150?img=68'}
               alt={user?.fullName || 'Admin'}
               fill
+              sizes="56px"
               className="object-cover"
             />
           </div>

@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft } from 'lucide-react';
 import { LoadingSpinner, LoadingState } from '@/components/ui/LoadingSpinner';
 import { api, normalizeError } from '@/lib/api';
+import { asArray } from '@/lib/asArray';
 import { WS_BASE_URL } from '@/lib/config';
 import { toast } from '@/lib/toast';
 import type { ApiConversation, ApiMessage } from '@/types/messaging';
@@ -33,7 +34,7 @@ export const InboxPanel: React.FC<{
     refetch: refetchConversations,
   } = useQuery({
     queryKey: ['conversations'],
-    queryFn: () => api.get<ApiConversation[]>('/messaging/conversations/'),
+    queryFn: async () => asArray<ApiConversation>(await api.get('/messaging/conversations/')),
   });
 
   const active = useMemo(
@@ -63,7 +64,7 @@ export const InboxPanel: React.FC<{
       if (!ticket.access || cancelled) return;
 
       ws = new WebSocket(`${WS_BASE}/chat/${activeId}/`, [
-        'kaku-jwt',
+        'keku-jwt',
         encodeURIComponent(ticket.access),
       ]);
       wsRef.current = ws;

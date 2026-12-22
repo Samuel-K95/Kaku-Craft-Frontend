@@ -89,7 +89,7 @@ export function AccountShell({
                 <div className="flex items-center space-x-4 mb-8">
                   <div className="relative w-14 h-14 rounded-full overflow-hidden border-2 border-[#D4A373]/40 shadow-sm bg-[#EFEBE4] shrink-0">
                     {user.avatarUrl ? (
-                      <Image src={user.avatarUrl} alt={user.fullName} fill className="object-cover" />
+                      <Image src={user.avatarUrl} alt={user.fullName} fill sizes="56px" className="object-cover" />
                     ) : (
                       <div className="w-full h-full flex items-center justify-center font-serif text-xl text-[#2C302E] font-bold">
                         {user.fullName.charAt(0)}

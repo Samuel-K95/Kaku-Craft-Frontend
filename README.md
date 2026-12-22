@@ -1,6 +1,6 @@
-# Kaku Craft — Artisanal Crochet & Fiber Studio
+# Keku Craft — Artisanal Crochet & Fiber Studio
 
-A bespoke, single-page storefront for Kaku Craft, a hand-crafted crochet and fiber
+A bespoke, single-page storefront for Keku Craft, a hand-crafted crochet and fiber
 studio based in Addis Ababa. The site showcases sculptural cardigans, heirloom
 amigurumi dolls, and unique fiber artifacts through an elegant, editorial browsing
 experience.
@@ -9,7 +9,7 @@ experience.
 
 ## Overview
 
-Kaku Craft is built as a single-page application with client-side view switching
+Keku Craft is built as a single-page application with client-side view switching
 (`landing`, `shop`, `about`, `contact`), letting visitors move fluidly from an
 immersive landing experience through to product discovery, the studio story, and
 bespoke commission requests — all without a page reload.
@@ -114,4 +114,4 @@ npm run start
 
 ## License
 
-© Kaku Craft. All rights reserved.
+© Keku Craft. All rights reserved.

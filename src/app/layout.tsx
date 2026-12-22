@@ -29,7 +29,7 @@ const spaceMono = Space_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'Kaku Craft • Artisanal Crochet & Fiber Studio',
+  title: 'Keku Craft • Artisanal Crochet & Fiber Studio',
   description:
     'Hand-crocheted sculptural cardigans, heirloom amigurumi dolls, and bespoke fiber artifacts made in Addis Ababa.',
 };

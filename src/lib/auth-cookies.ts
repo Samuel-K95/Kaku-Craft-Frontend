@@ -10,9 +10,9 @@ import { API_BASE_URL } from '@/lib/config';
 export const ACCESS_COOKIE_MAX_AGE = 60 * 60; // 1 hour
 export const REFRESH_COOKIE_MAX_AGE = 60 * 60 * 24; // 1 day
 
-export const AUTH_COOKIE_IMP_ACCESS = 'kaku_imp_access';
-export const AUTH_COOKIE_IMP_REFRESH = 'kaku_imp_refresh';
-export const AUTH_COOKIE_IMP_ROLE = 'kaku_imp_role';
+export const AUTH_COOKIE_IMP_ACCESS = 'keku_imp_access';
+export const AUTH_COOKIE_IMP_REFRESH = 'keku_imp_refresh';
+export const AUTH_COOKIE_IMP_ROLE = 'keku_imp_role';
 
 export const cookieBase = {
   httpOnly: true,

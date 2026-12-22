@@ -54,17 +54,27 @@ const FRAME_SHAPES = [
 
 function pickGallery(products: Product[], count: number): Product[] {
   if (!products.length) return [];
+  const ranked = [...products].sort((a, b) => {
+    const aPhoto = a.image && !a.image.includes('product-placeholder') ? 0 : 1;
+    const bPhoto = b.image && !b.image.includes('product-placeholder') ? 0 : 1;
+    return aPhoto - bPhoto;
+  });
   const byCat = new Map<string, Product>();
-  for (const p of products) {
+  for (const p of ranked) {
     if (!byCat.has(p.category)) byCat.set(p.category, p);
   }
   const diverse = [...byCat.values()];
-  const rest = products.filter((p) => !diverse.some((d) => d.id === p.id));
+  const rest = ranked.filter((p) => !diverse.some((d) => d.id === p.id));
   return [...diverse, ...rest].slice(0, count);
 }
 
-export const AboutView: React.FC = () => {
-  const { data: products = [], isLoading } = useProductsQuery();
+export const AboutView: React.FC<{ initialProducts?: Product[] }> = ({
+  initialProducts = [],
+}) => {
+  const { data: products = initialProducts, isLoading, isError, refetch } = useProductsQuery(
+    undefined,
+    initialProducts.length ? initialProducts : undefined
+  );
   const gallery = useMemo(() => pickGallery(products, 6), [products]);
   const hero = gallery.slice(0, 4);
   const featured = gallery[0];
@@ -116,7 +126,19 @@ export const AboutView: React.FC = () => {
                     </>
                   ) : (
                     <div className="absolute inset-0 flex items-center justify-center text-xs text-[#2C302E]/40 font-medium">
-                      {isLoading ? <LoadingSpinner size="sm" /> : 'Soon'}
+                      {isLoading ? (
+                        <LoadingSpinner size="sm" />
+                      ) : isError ? (
+                        <button
+                          type="button"
+                          onClick={() => void refetch()}
+                          className="text-[10px] uppercase tracking-widest font-bold text-[#B85D43]"
+                        >
+                          Retry
+                        </button>
+                      ) : (
+                        'Soon'
+                      )}
                     </div>
                   )}
                 </div>

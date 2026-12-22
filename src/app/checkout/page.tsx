@@ -24,7 +24,7 @@ import { getPaymentMethod, PaymentMethodId } from '@/lib/payment-methods';
 import { PaymentMethodPicker } from '@/components/checkout/PaymentMethodPicker';
 import { toast } from '@/lib/toast';
 
-const CHECKOUT_PENDING_KEY = 'kaku_checkout_pending_v1';
+const CHECKOUT_PENDING_KEY = 'keku_checkout_pending_v1';
 
 type PendingCheckout = {
   orderId: number;
@@ -599,7 +599,7 @@ export default function CheckoutPage() {
                 Order Number
               </p>
               <p className="font-mono text-xl text-[#B85D43] font-bold">
-                #ORD-KAKU-{createdOrder?.id ?? '—'}
+                #ORD-KEKU-{createdOrder?.id ?? '—'}
               </p>
             </div>
 
@@ -636,6 +636,7 @@ export default function CheckoutPage() {
                     src={item.product.image}
                     alt={item.product.name}
                     fill
+                    sizes="64px"
                     className="object-cover"
                   />
                 </div>

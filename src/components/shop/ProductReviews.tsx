@@ -7,6 +7,7 @@ import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useAuth } from '@/context/AuthContext';
 import { api, normalizeError } from '@/lib/api';
+import { asArray } from '@/lib/asArray';
 import { toast } from '@/lib/toast';
 import { ApiOrder } from '@/types/orders';
 import { ApiReview } from '@/types/reviews';
@@ -31,26 +32,38 @@ export const ProductReviews: React.FC<{
         ? Number(productId)
         : null;
 
-  const { data: reviews = [] } = useQuery({
+  const {
+    data: reviews = [],
+    isLoading: reviewsLoading,
+    isError: reviewsError,
+    refetch: refetchReviews,
+  } = useQuery({
     queryKey: ['reviews', productId],
-    queryFn: () =>
-      api.get<ApiReview[]>(`/reviews/?product=${encodeURIComponent(productId)}`, {
-        requiresAuth: false,
-      }),
+    queryFn: async () => {
+      const data = await api.get<ApiReview[] | { results?: ApiReview[] }>(
+        `/reviews/?product=${encodeURIComponent(productId)}`,
+        { requiresAuth: false }
+      );
+      return asArray<ApiReview>(data);
+    },
   });
 
-  const { data: orders = [] } = useQuery({
+  const { data: ordersData } = useQuery({
     queryKey: ['orders'],
-    queryFn: () => api.get<ApiOrder[]>('/orders/'),
+    queryFn: async () => {
+      const data = await api.get<ApiOrder[] | { results?: ApiOrder[] }>('/orders/');
+      return asArray<ApiOrder>(data);
+    },
     enabled: isAuthenticated,
   });
+  const orders = ordersData ?? [];
 
   const eligibleOrders = useMemo(() => {
     if (numericProductId == null) return [];
     return orders.filter(
       (o) =>
         o.status === 'completed' &&
-        o.items.some((i) => i.product === numericProductId)
+        asArray<{ product: number }>(o.items).some((i) => i.product === numericProductId)
     );
   }, [orders, numericProductId]);
 
@@ -91,10 +104,25 @@ export const ProductReviews: React.FC<{
       </div>
 
       <div className="space-y-4">
-        {reviews.length === 0 && (
+        {reviewsLoading ? (
+          <div className="flex justify-center py-6">
+            <LoadingSpinner />
+          </div>
+        ) : reviewsError ? (
+          <div className="rounded-2xl border border-[#B85D43]/20 bg-[#B85D43]/10 px-5 py-4 space-y-3">
+            <p className="text-sm font-medium text-[#B85D43]">Couldn’t load reviews.</p>
+            <button
+              type="button"
+              onClick={() => void refetchReviews()}
+              className="text-[10px] uppercase tracking-widest font-bold text-[#2C302E] underline underline-offset-2"
+            >
+              Try again
+            </button>
+          </div>
+        ) : reviews.length === 0 ? (
           <p className="text-sm text-[#2C302E]/50">No approved reviews yet.</p>
-        )}
-        {reviews.map((r) => (
+        ) : null}
+        {!reviewsError && reviews.map((r) => (
           <div
             key={r.id}
             className="rounded-2xl border border-[#EFEBE4] bg-[#FDFBF7] p-5 space-y-2"

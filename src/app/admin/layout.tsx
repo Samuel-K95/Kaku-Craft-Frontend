@@ -13,7 +13,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           <div className="max-w-7xl mx-auto relative z-10">
             <div className="mb-10 space-y-2">
               <div className="inline-flex items-center text-[10px] uppercase font-bold tracking-[0.3em] text-[#D4A373] bg-[#EFEBE4]/80 px-5 py-2 rounded-full border border-[#EFEBE4]">
-                Kaku Craft Admin
+                Keku Craft Admin
               </div>
               <h1 className="font-serif text-4xl sm:text-5xl text-[#2C302E]">
                 Studio <span className="italic font-normal text-[#B85D43]">Desk.</span>

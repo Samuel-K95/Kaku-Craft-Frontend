@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Product } from '@/types';
 import { ProductCard } from '@/components/ui/ProductCard';
 import { api } from '@/lib/api';
+import { asArray } from '@/lib/asArray';
 import { ApiSiteContent } from '@/types/cms';
 
 interface NewArrivalsProps {
@@ -20,7 +21,8 @@ export const NewArrivals: React.FC<NewArrivalsProps> = ({
 }) => {
   const { data: contents } = useQuery({
     queryKey: ['cms-content'],
-    queryFn: () => api.get<ApiSiteContent[]>('/cms/content/', { requiresAuth: false }),
+    queryFn: async () =>
+      asArray<ApiSiteContent>(await api.get('/cms/content/', { requiresAuth: false })),
     staleTime: 60 * 1000,
   });
 

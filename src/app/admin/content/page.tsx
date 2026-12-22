@@ -7,6 +7,7 @@ import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
 import { adminInputClass, adminLabelClass } from '@/components/admin/formStyles';
 import { Checkbox } from '@/components/ui/checkbox';
 import { api, normalizeError } from '@/lib/api';
+import { asArray } from '@/lib/asArray';
 import { ApiFAQEntry, ApiSiteContent } from '@/types/cms';
 import { ApiProduct } from '@/types/products';
 import { formatEtb } from '@/lib/money';
@@ -73,19 +74,19 @@ export default function AdminContentPage() {
 
   const { data: serverProducts = [], isFetched: productsFetched } = useQuery<ApiProduct[]>({
     queryKey: ['admin-products'],
-    queryFn: () => api.get<ApiProduct[]>('/products/items/'),
+    queryFn: async () => asArray<ApiProduct>(await api.get('/products/items/')),
     staleTime: 30 * 1000,
   });
 
   const { data: serverContent, isFetched: contentFetched } = useQuery<ApiSiteContent[]>({
     queryKey: ['admin-content'],
-    queryFn: () => api.get<ApiSiteContent[]>('/cms/content/'),
+    queryFn: async () => asArray<ApiSiteContent>(await api.get('/cms/content/')),
     staleTime: 30 * 1000,
   });
 
   const { data: faqs = [] } = useQuery<ApiFAQEntry[]>({
     queryKey: ['admin-faqs'],
-    queryFn: () => api.get<ApiFAQEntry[]>('/cms/faqs/'),
+    queryFn: async () => asArray<ApiFAQEntry>(await api.get('/cms/faqs/')),
     staleTime: 30 * 1000,
   });
 
@@ -146,8 +147,9 @@ export default function AdminContentPage() {
     name: p.name,
     price: typeof p.price === 'string' ? parseFloat(p.price) : p.price,
     image:
+      p.images?.find((img) => img.is_primary)?.image ||
       p.images?.[0]?.image ||
-      'https://images.unsplash.com/photo-1584917865442-de89df76afd3?q=80&w=800',
+      '/product-placeholder.jpg',
   }));
 
   useEffect(() => {
@@ -363,6 +365,7 @@ export default function AdminContentPage() {
                 src={draft.specialOccasion.imageUrl}
                 alt="Preview"
                 fill
+                sizes="(max-width: 768px) 100vw, 400px"
                 className="object-cover"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
@@ -405,7 +408,7 @@ export default function AdminContentPage() {
                   }`}
                 >
                   <div className="relative aspect-[3/4] bg-[#EFEBE4]">
-                    <Image src={p.image} alt={p.name} fill className="object-cover" />
+                    <Image src={p.image} alt={p.name} fill sizes="(max-width: 640px) 50vw, 25vw" className="object-cover" />
                   </div>
                   <div className="p-3">
                     <p className="font-serif text-sm font-bold line-clamp-1">{p.name}</p>

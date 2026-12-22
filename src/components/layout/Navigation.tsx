@@ -132,7 +132,7 @@ export const Navigation: React.FC<{ cartCount?: number }> = () => {
             </div>
             <div className="flex flex-col">
               <span className="font-serif text-lg sm:text-xl tracking-[0.15em] font-bold text-[#2C302E] leading-none">
-                KAKU
+                KEKU
               </span>
               <span className="font-sans text-[8px] sm:text-[9px] tracking-[0.3em] sm:tracking-[0.35em] text-[#D4A373] uppercase font-bold">
                 Craft • Studio
@@ -304,7 +304,7 @@ export const Navigation: React.FC<{ cartCount?: number }> = () => {
             </div>
             <div className="pt-6 border-t border-[#D4A373]/20 text-xs text-[#2C302E]/70 space-y-2 font-mono">
               <p>Handmade in Addis Ababa • Worldwide Shipping</p>
-              <p>© {new Date().getFullYear()} KAKU CRAFT. All Rights Reserved.</p>
+              <p>© {new Date().getFullYear()} KEKU CRAFT. All Rights Reserved.</p>
             </div>
           </div>
         )}

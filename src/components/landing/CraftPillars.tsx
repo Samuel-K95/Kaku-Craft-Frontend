@@ -97,7 +97,7 @@ export const CraftPillars: React.FC = () => {
           </div>
 
           <p className="text-xs md:text-sm text-[#2C302E]/70 max-w-sm leading-relaxed font-sans">
-            Unlike commercial garments cut from pre-made rolls of cloth, every Kaku Craft artifact is a single, uninterrupted filament sculptural journey.
+            Unlike commercial garments cut from pre-made rolls of cloth, every Keku Craft artifact is a single, uninterrupted filament sculptural journey.
           </p>
         </div>
 

@@ -49,7 +49,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
       sum + ((item.product.originalPrice ?? item.product.price) - item.product.price) * item.quantity,
     0
   );
-  // The signature Kaku Craft 50% deposit rule
+  // The signature Keku Craft 50% deposit rule
   const depositRequired = subtotal * 0.5;
   const needsSignIn = !authLoading && !isAuthenticated;
   const checkoutHref = needsSignIn ? CHECKOUT_NEXT : '/checkout';
@@ -114,6 +114,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                     src={item.product.image} 
                     alt={item.product.name}
                     fill
+                    sizes="96px"
                     className="object-cover"
                   />
                 </div>

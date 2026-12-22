@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
 import { LoadingState } from '@/components/ui/LoadingSpinner';
 import { api, normalizeError } from '@/lib/api';
+import { asArray } from '@/lib/asArray';
 import { toast } from '@/lib/toast';
 import { ApiReview } from '@/types/reviews';
 
@@ -14,7 +15,7 @@ export default function AdminReviewsPage() {
 
   const { data: reviews = [], isLoading } = useQuery({
     queryKey: ['admin-reviews'],
-    queryFn: () => api.get<ApiReview[]>('/reviews/'),
+    queryFn: async () => asArray<ApiReview>(await api.get('/reviews/')),
   });
 
   const moderate = useMutation({

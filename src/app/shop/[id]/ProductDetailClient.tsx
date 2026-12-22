@@ -102,6 +102,7 @@ export default function ProductDetailClient({ product, relatedProducts }: Produc
                 alt={product.name}
                 fill
                 priority
+                sizes="(max-width: 1024px) 100vw, 50vw"
                 className="object-cover group-hover:scale-105 transition-transform duration-1000"
               />
               <div className="absolute top-4 left-4 flex items-center gap-2">
@@ -118,7 +119,7 @@ export default function ProductDetailClient({ product, relatedProducts }: Produc
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="relative w-full aspect-square bg-[#EFEBE4] rounded-2xl overflow-hidden">
-                <Image src={product.hoverImage} alt={`${product.name} alternate view`} fill className="object-cover hover:scale-110 transition-transform duration-700" />
+                <Image src={product.hoverImage} alt={`${product.name} alternate view`} fill sizes="(max-width: 1024px) 50vw, 25vw" className="object-cover hover:scale-110 transition-transform duration-700" />
               </div>
               <div className="relative w-full aspect-square bg-[#EFEBE4]/50 rounded-2xl overflow-hidden flex items-center justify-center border border-[#2C302E]/10">
                 <p className="font-serif text-sm text-[#2C302E]/50">More Views Coming</p>
@@ -293,7 +294,7 @@ export default function ProductDetailClient({ product, relatedProducts }: Produc
               <div className="bg-[#EFEBE4]/50 p-4 rounded-2xl border border-white/50 backdrop-blur-sm">
                 <Scissors className="w-4 h-4 text-[#D4A373] mb-2" />
                 <p className="text-[10px] uppercase tracking-widest font-bold text-[#2C302E]/50 mb-1">Material</p>
-                <p className="text-xs font-bold text-[#2C302E]">{product.yarnType}</p>
+                <p className="text-xs font-bold text-[#2C302E]">{product.yarnType || 'Handmade crochet'}</p>
               </div>
               <div className="bg-[#EFEBE4]/50 p-4 rounded-2xl border border-white/50 backdrop-blur-sm">
                 <Clock className="w-4 h-4 text-[#D4A373] mb-2" />
@@ -375,6 +376,7 @@ export default function ProductDetailClient({ product, relatedProducts }: Produc
                       src={product.image}
                       alt={`${product.name} TikTok`}
                       fill
+                      sizes="(max-width: 768px) 100vw, 50vw"
                       className="object-cover opacity-80 group-hover:scale-105 transition-transform duration-700"
                     />
                     <div className="absolute inset-0 flex items-center justify-center bg-black/10 group-hover:bg-black/20 transition-colors">

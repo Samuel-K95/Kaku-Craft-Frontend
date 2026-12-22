@@ -4,9 +4,15 @@ import { Product, ProductCategory } from '@/types';
 import { PRODUCTS } from '@/data/products';
 import { API_BASE_URL } from '@/lib/config';
 import { api } from '@/lib/api';
+import { asArray } from '@/lib/asArray';
+
+export const PRODUCT_IMAGE_PLACEHOLDER = '/product-placeholder.jpg';
 
 export function mapApiProductToUiProduct(p: ApiProduct): Product {
-  const primaryImage = p.images?.find((img) => img.is_primary)?.image || p.images?.[0]?.image || 'https://images.unsplash.com/photo-1620799140408-edc6dcb6d633?auto=format&fit=crop&w=1200&q=80';
+  const primaryImage =
+    p.images?.find((img) => img.is_primary)?.image ||
+    p.images?.[0]?.image ||
+    PRODUCT_IMAGE_PLACEHOLDER;
   const hoverImage = p.images?.find((img) => !img.is_primary)?.image || p.images?.[1]?.image || primaryImage;
   const sizeVariants = (p.size_variants || []).map((v) => ({
     size: v.size,
@@ -37,7 +43,7 @@ export function mapApiProductToUiProduct(p: ApiProduct): Product {
     image: primaryImage,
     hoverImage: hoverImage,
     description: p.description || '',
-    yarnType: '',
+    yarnType: 'Handmade crochet',
     handcraftedHours: Math.max(4, Math.round((p.production_days || 14) * 0.8)),
     colorway: Array.isArray(p.colors)
       ? p.colors.filter((c): c is string => typeof c === 'string' && c.trim().length > 0)
@@ -61,7 +67,7 @@ export async function getLiveCategories(): Promise<ApiCategory[]> {
       next: { revalidate: 60 },
     });
     if (!res.ok) return [];
-    return (await res.json()) as ApiCategory[];
+    return asArray<ApiCategory>(await res.json());
   } catch {
     return [];
   }
@@ -88,8 +94,8 @@ export async function getLiveProducts(params?: { category?: string; search?: str
       console.error(`[products] ${url} failed: ${res.status}`);
       return process.env.NODE_ENV === 'development' ? PRODUCTS : [];
     }
-    const data = (await res.json()) as ApiProduct[];
-    if (!Array.isArray(data) || data.length === 0) {
+    const data = asArray<ApiProduct>(await res.json());
+    if (data.length === 0) {
       return process.env.NODE_ENV === 'development' ? PRODUCTS : [];
     }
     return data.map(mapApiProductToUiProduct);
@@ -129,12 +135,11 @@ export async function fetchProductsClient(params?: {
     query.set('search', params.search);
   }
   const qs = query.toString();
-  const data = await api.get<ApiProduct[]>(`/products/items/${qs ? `?${qs}` : ''}`, {
-    requiresAuth: false,
-  });
-  if (!Array.isArray(data)) {
-    throw new Error('Unexpected products response');
-  }
+  const data = asArray<ApiProduct>(
+    await api.get(`/products/items/${qs ? `?${qs}` : ''}`, {
+      requiresAuth: false,
+    })
+  );
   if (data.length === 0) {
     return process.env.NODE_ENV === 'development' ? PRODUCTS : [];
   }
@@ -279,8 +284,10 @@ export function useProductsPageQuery(params: ProductListParams, initialData?: Pr
 export function useCategoriesQuery(initialData?: ApiCategory[]) {
   return useQuery({
     queryKey: ['categories'],
-    queryFn: () =>
-      api.get<ApiCategory[]>('/products/categories/', { requiresAuth: false }),
+    queryFn: async () =>
+      asArray<ApiCategory>(
+        await api.get('/products/categories/', { requiresAuth: false })
+      ),
     initialData,
     staleTime: 60 * 1000,
   });

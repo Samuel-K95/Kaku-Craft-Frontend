@@ -12,8 +12,8 @@ import { PRODUCTS } from '@/data/products';
 export const ADMIN_USERS: AdminUser[] = [
   {
     id: 'a-1',
-    email: 'admin@kakucraft.com',
-    fullName: 'Kaku Admin',
+    email: 'admin@kekucraft.com',
+    fullName: 'Keku Admin',
     role: 'ADMIN',
     avatarUrl: 'https://i.pravatar.cc/150?img=68',
     joinedAt: '2025-01-10T10:00:00Z',
@@ -44,7 +44,7 @@ export const ADMIN_USERS: AdminUser[] = [
   },
   {
     id: 'e-1',
-    email: 'meron.expert@kakucraft.com',
+    email: 'meron.expert@kekucraft.com',
     fullName: 'Meron Assefa',
     role: 'EXPERT',
     avatarUrl: 'https://i.pravatar.cc/150?img=12',
@@ -52,7 +52,7 @@ export const ADMIN_USERS: AdminUser[] = [
   },
   {
     id: 'e-2',
-    email: 'abel.expert@kakucraft.com',
+    email: 'abel.expert@kekucraft.com',
     fullName: 'Abel Girma',
     role: 'EXPERT',
     avatarUrl: 'https://i.pravatar.cc/150?img=15',
@@ -60,7 +60,7 @@ export const ADMIN_USERS: AdminUser[] = [
   },
   {
     id: 'e-3',
-    email: 'sara.expert@kakucraft.com',
+    email: 'sara.expert@kekucraft.com',
     fullName: 'Sara Negash',
     role: 'EXPERT',
     avatarUrl: 'https://i.pravatar.cc/150?img=25',
@@ -68,7 +68,7 @@ export const ADMIN_USERS: AdminUser[] = [
   },
   {
     id: 'a-2',
-    email: 'ops@kakucraft.com',
+    email: 'ops@kekucraft.com',
     fullName: 'Liya Ops',
     role: 'ADMIN',
     avatarUrl: 'https://i.pravatar.cc/150?img=44',
@@ -249,7 +249,7 @@ export const ADMIN_ORDERS: MockOrder[] = [
 
 export const ADMIN_CMS: CmsContent = {
   specialOccasion: {
-    title: 'Happy Holidays from Kaku Craft',
+    title: 'Happy Holidays from Keku Craft',
     subtitle:
       'Wishing you a warm and joyful season filled with love, laughter, and cozy handmade moments.',
     imageUrl:

@@ -390,6 +390,7 @@ export const DiscountForm: React.FC<DiscountFormProps> = ({
                             src={p.images?.[0]?.image || FALLBACK_PRODUCT_IMAGE}
                             alt={p.name}
                             fill
+                            sizes="40px"
                             className="object-cover"
                           />
                         </div>

@@ -47,6 +47,10 @@ export function normalizeError(error: unknown): string {
       if (typeof record.detail === 'string') {
         return record.detail;
       }
+      if (record.detail && typeof record.detail === 'object') {
+        const nested = record.detail as Record<string, unknown>;
+        if (typeof nested.detail === 'string') return nested.detail;
+      }
       if (Array.isArray(record.non_field_errors) && record.non_field_errors.length > 0) {
         return String(record.non_field_errors[0]);
       }

@@ -8,6 +8,7 @@ import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
 import { StatusBadge } from '@/components/admin/StatusBadge';
 import { LoadingState } from '@/components/ui/LoadingSpinner';
 import { api, normalizeError } from '@/lib/api';
+import { asArray } from '@/lib/asArray';
 import { CHANNEL_LABELS, lineNeedsExpert, orderNumber } from '@/lib/adminOrders';
 import { formatEtb } from '@/lib/money';
 import { cn } from '@/lib/utils';
@@ -18,7 +19,7 @@ type StatusFilter = OrderStatus | 'all' | 'cancelled' | 'open';
 type Attention = 'proof' | 'expert' | 'pay' | null;
 
 const dueExpertPayCount = (o: ApiOrder) =>
-  o.items.filter((item) => item.expert_payout_status === 'due').length;
+  asArray<ApiOrder['items'][number]>(o.items).filter((item) => item.expert_payout_status === 'due').length;
 
 const STATUS_FILTERS: { id: StatusFilter; label: string }[] = [
   { id: 'open', label: 'Open' },
@@ -41,7 +42,8 @@ function matchesStatus(order: ApiOrder, filter: StatusFilter) {
 }
 
 const hasPendingProof = (o: ApiOrder) => o.payment_proofs?.some((p) => p.status === 'pending');
-const unassignedCount = (o: ApiOrder) => o.items.filter((item) => lineNeedsExpert(o, item)).length;
+const unassignedCount = (o: ApiOrder) =>
+  asArray<ApiOrder['items'][number]>(o.items).filter((item) => lineNeedsExpert(o, item)).length;
 
 function matchesSearch(order: ApiOrder, q: string) {
   if (!q) return true;
@@ -52,8 +54,8 @@ function matchesSearch(order: ApiOrder, q: string) {
     order.customer?.phone,
     order.customer?.email,
     order.shipping_address,
-    ...order.items.map((i) => i.product_name),
-    ...order.items.map((i) => i.assigned_expert_name ?? ''),
+    ...asArray<ApiOrder['items'][number]>(order.items).map((i) => i.product_name),
+    ...asArray<ApiOrder['items'][number]>(order.items).map((i) => i.assigned_expert_name ?? ''),
   ]
     .join(' ')
     .toLowerCase();
@@ -72,7 +74,7 @@ export default function AdminOrdersPage() {
     error,
   } = useQuery<ApiOrder[]>({
     queryKey: ['admin-orders'],
-    queryFn: () => api.get<ApiOrder[]>('/orders/'),
+    queryFn: async () => asArray<ApiOrder>(await api.get('/orders/')),
     staleTime: 15 * 1000,
   });
 

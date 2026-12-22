@@ -80,7 +80,7 @@ export function WishlistSection({
             const image =
               p?.images?.find((img) => img.is_primary)?.image ||
               p?.images?.[0]?.image ||
-              'https://images.unsplash.com/photo-1620799140408-edc6dcb6d633?auto=format&fit=crop&w=800&q=80';
+              '/product-placeholder.jpg';
             const price = wishlistPrice(item);
             const busy = removingId === item.product;
 

@@ -136,7 +136,7 @@ export function ProfileSection({
           <div className="flex flex-col sm:flex-row sm:items-center gap-4">
             <div className="relative w-16 h-16 rounded-full overflow-hidden border-2 border-[#D4A373]/40 shadow-sm shrink-0 bg-[#EFEBE4]">
               {displayAvatar ? (
-                <Image src={displayAvatar} alt="Avatar" fill className="object-cover" />
+                <Image src={displayAvatar} alt="Avatar" fill sizes="64px" className="object-cover" />
               ) : (
                 <div className="w-full h-full flex items-center justify-center font-serif text-2xl text-[#2C302E]">
                   {user.fullName.charAt(0)}
@@ -285,7 +285,7 @@ export function ProfileSection({
               Telegram Instant Alerts
             </p>
             <p className="text-xs font-medium text-[#2C302E]/60 mt-1">
-              Get push alerts when a deposit is verified or a custom quote is ready.
+              Get push alerts for order placement, payment, making, and delivery updates.
             </p>
           </div>
           <div className="w-10 h-10 rounded-full bg-[#229ED9]/10 text-[#229ED9] flex items-center justify-center shrink-0">

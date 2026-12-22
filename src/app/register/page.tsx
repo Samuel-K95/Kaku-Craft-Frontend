@@ -3,7 +3,7 @@
 import React, { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ArrowLeft, UserPlus } from 'lucide-react';
+import { ArrowLeft, Mail, UserPlus } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { useAuth } from '@/context/AuthContext';
 import { LoadingSpinner, LoadingState } from '@/components/ui/LoadingSpinner';
@@ -39,8 +39,9 @@ function RegisterForm() {
   const [confirm, setConfirm] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [pendingEmail, setPendingEmail] = useState<string | null>(null);
+  const [resending, setResending] = useState(false);
 
-  // Already signed in → honor next or role home.
   useEffect(() => {
     if (authLoading || !isAuthenticated || !user) return;
     const roleDefault = isAdminUser(user)
@@ -65,6 +66,29 @@ function RegisterForm() {
     router.replace(roleDefault);
   }, [authLoading, isAuthenticated, user, router, nextPath]);
 
+  const handleResend = async () => {
+    if (!pendingEmail) return;
+    setResending(true);
+    try {
+      const res = await fetch('/api/auth/resend-verification', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: pendingEmail }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { detail?: string };
+      toast.success(
+        typeof data.detail === 'string'
+          ? data.detail
+          : 'If that account needs verification, a new link was sent.',
+        'Check your inbox'
+      );
+    } catch {
+      toast.error('Could not resend verification email.', 'Try again');
+    } finally {
+      setResending(false);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
@@ -81,6 +105,12 @@ function RegisterForm() {
       toast.error(result.error, 'Couldn’t create account');
       return;
     }
+    if ('needsVerification' in result && result.needsVerification) {
+      setPendingEmail(result.email);
+      toast.success('Check your inbox to verify your email.', 'Account created');
+      return;
+    }
+    if (!('user' in result) || !result.user) return;
     toast.success('Your studio account is ready.', 'Welcome');
     const roleDefault = isAdminUser(result.user)
       ? '/admin'
@@ -104,6 +134,55 @@ function RegisterForm() {
     router.push(roleDefault);
   };
 
+  if (pendingEmail) {
+    return (
+      <div className="w-full max-w-lg mx-auto relative z-10">
+        <div className="mb-6 flex items-center justify-between">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-wider uppercase text-[#2C302E]/60 hover:text-[#B85D43] transition-colors group"
+          >
+            <ArrowLeft className="w-3.5 h-3.5 transition-transform group-hover:-translate-x-1" />
+            Back to Studio
+          </Link>
+          <span className="font-serif italic text-sm text-[#D4A373]">Keku Craft</span>
+        </div>
+
+        <div className="text-center mb-8 space-y-3">
+          <div className="mx-auto w-14 h-14 rounded-full bg-[#EFEBE4] border border-[#EFEBE4] flex items-center justify-center text-[#B85D43]">
+            <Mail className="w-6 h-6" />
+          </div>
+          <h1 className="font-serif text-4xl sm:text-5xl text-[#2C302E]">
+            Check <span className="italic font-normal text-[#B85D43]">your email.</span>
+          </h1>
+          <p className="text-sm font-medium text-[#2C302E]/60 max-w-md mx-auto">
+            We sent a verification link to{' '}
+            <span className="text-[#2C302E] font-semibold">{pendingEmail}</span>. Open it
+            to activate your account, then sign in.
+          </p>
+        </div>
+
+        <div className="space-y-4 bg-[#EFEBE4]/80 backdrop-blur-md p-8 sm:p-10 rounded-[36px] border border-[#EFEBE4] shadow-sm">
+          <button
+            type="button"
+            onClick={() => void handleResend()}
+            disabled={resending}
+            className="w-full inline-flex items-center justify-center gap-2 border border-[#2C302E]/15 bg-[#FDFBF7] text-[#2C302E] py-4 rounded-2xl font-serif text-sm tracking-wide hover:border-[#B85D43]/40 transition-colors disabled:opacity-50"
+          >
+            {resending ? <LoadingSpinner size="sm" /> : null}
+            {resending ? 'Sending…' : 'Resend verification email'}
+          </button>
+          <Link
+            href={signInHref}
+            className="w-full inline-flex items-center justify-center gap-2 bg-[#2C302E] text-[#FDFBF7] py-4 rounded-2xl font-serif text-sm tracking-wide hover:bg-[#B85D43] transition-colors"
+          >
+            Go to sign in
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="w-full max-w-lg mx-auto relative z-10">
       <div className="mb-6 flex items-center justify-between">
@@ -114,19 +193,19 @@ function RegisterForm() {
           <ArrowLeft className="w-3.5 h-3.5 transition-transform group-hover:-translate-x-1" />
           Back to Studio
         </Link>
-        <span className="font-serif italic text-sm text-[#D4A373]">Kaku Craft</span>
+        <span className="font-serif italic text-sm text-[#D4A373]">Keku Craft</span>
       </div>
 
       <div className="text-center mb-8 space-y-2">
         <div className="inline-flex items-center text-[10px] uppercase font-bold tracking-[0.3em] text-[#D4A373] bg-[#EFEBE4]/80 px-5 py-2 rounded-full border border-[#EFEBE4]">
-          Join Kaku Craft
+          Join Keku Craft
         </div>
         <h1 className="font-serif text-4xl sm:text-5xl text-[#2C302E]">
           Create <span className="italic font-normal text-[#B85D43]">Account.</span>
         </h1>
         <p className="text-sm font-medium text-[#2C302E]/60">
           {returningToCheckout
-            ? 'Create an account to finish checkout. Your cart is saved — we\'ll bring you right back.'
+            ? "Create an account to finish checkout. We'll email a verification link first."
             : 'Save orders, track making progress, and request custom pieces.'}
         </p>
       </div>

@@ -274,6 +274,7 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
                           src={product.image}
                           alt={product.name}
                           fill
+                          sizes="48px"
                           className="object-cover group-hover:scale-105 transition-transform duration-300"
                         />
                       </div>

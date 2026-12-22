@@ -41,8 +41,7 @@ import { Product } from '@/types';
  *     signing back in loads that user's server cart.
  */
 
-const PRODUCT_IMAGE_FALLBACK =
-  'https://images.unsplash.com/photo-1620799140408-edc6dcb6d633?auto=format&fit=crop&w=1200&q=80';
+const PRODUCT_IMAGE_FALLBACK = '/product-placeholder.jpg';
 
 export interface LocalCartItem {
   product: Product;
@@ -85,7 +84,7 @@ interface CartContextValue {
 
 const CartContext = createContext<CartContextValue | null>(null);
 
-const GUEST_CART_KEY = 'kaku_guest_cart_v1';
+const GUEST_CART_KEY = 'keku_guest_cart_v1';
 
 function emptyApiCart(id = 0): ApiCart {
   return {

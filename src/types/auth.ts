@@ -23,6 +23,13 @@ export interface BackendUserPayload {
   profile_picture: string | null;
   date_joined: string;
   can_impersonate?: boolean;
+  email_verified?: boolean;
+}
+
+export interface RegisterNeedsVerificationResponse {
+  detail: string;
+  email: string;
+  needs_verification: true;
 }
 
 export interface LoginResponse {

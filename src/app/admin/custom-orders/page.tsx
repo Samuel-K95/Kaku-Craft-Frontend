@@ -7,6 +7,7 @@ import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
 import { adminInputClass, adminLabelClass } from '@/components/admin/formStyles';
 import { LoadingSpinner, LoadingState } from '@/components/ui/LoadingSpinner';
 import { api, normalizeError } from '@/lib/api';
+import { asArray } from '@/lib/asArray';
 import { toast } from '@/lib/toast';
 import { ApiCustomOrder, ApiCustomOrderPaymentProof } from '@/types/orders';
 import { formatEtb } from '@/lib/money';
@@ -41,9 +42,9 @@ export default function AdminCustomOrdersPage() {
 
   const { data: orders = [], isLoading } = useQuery<ApiCustomOrder[]>({
     queryKey: ['admin-custom-orders', statusFilter],
-    queryFn: () => {
+    queryFn: async () => {
       const qs = statusFilter !== 'all' ? `?status=${statusFilter}` : '';
-      return api.get<ApiCustomOrder[]>(`/orders/custom/${qs}`);
+      return asArray<ApiCustomOrder>(await api.get(`/orders/custom/${qs}`));
     },
     staleTime: 15 * 1000,
   });

@@ -11,15 +11,15 @@ export const MOCK_USERS: MockUser[] = [
   },
   {
     id: 'a-1',
-    email: 'admin@kakucraft.com',
-    fullName: 'Kaku Admin',
+    email: 'admin@kekucraft.com',
+    fullName: 'Keku Admin',
     role: 'ADMIN',
     avatarUrl: 'https://i.pravatar.cc/150?img=68',
     joinedAt: '2025-01-10T10:00:00Z',
   },
   {
     id: 'e-1',
-    email: 'meron.expert@kakucraft.com',
+    email: 'meron.expert@kekucraft.com',
     fullName: 'Meron Assefa',
     role: 'EXPERT',
     avatarUrl: 'https://i.pravatar.cc/150?img=12',

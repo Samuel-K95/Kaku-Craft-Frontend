@@ -4,6 +4,7 @@ import React from 'react';
 import Image from 'next/image';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
+import { asArray } from '@/lib/asArray';
 import { ApiSiteContent } from '@/types/cms';
 
 interface SpecialOccasionProps {
@@ -16,7 +17,8 @@ interface SpecialOccasionProps {
 export const SpecialOccasions: React.FC<SpecialOccasionProps> = (props) => {
   const { data: contents } = useQuery({
     queryKey: ['cms-content'],
-    queryFn: () => api.get<ApiSiteContent[]>('/cms/content/', { requiresAuth: false }),
+    queryFn: async () =>
+      asArray<ApiSiteContent>(await api.get('/cms/content/', { requiresAuth: false })),
     staleTime: 60 * 1000,
   });
 
@@ -48,6 +50,7 @@ export const SpecialOccasions: React.FC<SpecialOccasionProps> = (props) => {
             src={imageUrl}
             alt={title}
             fill
+            sizes="(max-width: 768px) 100vw, 1280px"
             className="object-cover transition-transform duration-700 group-hover:scale-105"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent" />

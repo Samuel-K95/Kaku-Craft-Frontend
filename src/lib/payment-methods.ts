@@ -20,7 +20,7 @@ export const PAYMENT_METHODS: PaymentMethod[] = [
     provider: 'Ethio Telecom Telebirr',
     accountLabel: 'Telebirr Number',
     accountValue: '0922346150',
-    accountName: 'Kaku Craft Studio',
+    accountName: 'Keku Craft Studio',
     hint: 'Send the deposit via Telebirr, then upload the SMS or app screenshot.',
   },
   {
@@ -31,7 +31,7 @@ export const PAYMENT_METHODS: PaymentMethod[] = [
     accountLabel: 'Account Number',
     // Placeholder 13-digit CBE account until real studio account is wired.
     accountValue: '1000123456789',
-    accountName: 'Kaku Craft Studio',
+    accountName: 'Keku Craft Studio',
     hint: 'Transfer the deposit from CBE Birr, then upload the receipt screenshot.',
   },
 ];

@@ -1,7 +1,7 @@
 /** Cookie names shared by the session API route and Next middleware. */
-export const AUTH_COOKIE_ACCESS = 'kaku_access';
-export const AUTH_COOKIE_REFRESH = 'kaku_refresh';
-export const AUTH_COOKIE_ROLE = 'kaku_role';
+export const AUTH_COOKIE_ACCESS = 'keku_access';
+export const AUTH_COOKIE_REFRESH = 'keku_refresh';
+export const AUTH_COOKIE_ROLE = 'keku_role';
 
 export const ADMIN_ROLES = new Set(['admin', 'super_admin']);
 export const EXPERT_ROLES = new Set(['expert']);
@@ -20,9 +20,9 @@ export function isExpertRole(role?: string | null): boolean {
 export function wipeLegacyTokenStorage(): void {
   if (typeof window === 'undefined') return;
   try {
-    window.localStorage.removeItem('kaku_access_token');
-    window.localStorage.removeItem('kaku_refresh_token');
-    window.sessionStorage.removeItem('kaku_impersonator_tokens');
+    window.localStorage.removeItem('keku_access_token');
+    window.localStorage.removeItem('keku_refresh_token');
+    window.sessionStorage.removeItem('keku_impersonator_tokens');
   } catch {
     // ignore
   }

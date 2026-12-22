@@ -9,6 +9,7 @@ import { ConfirmDialog } from '@/components/admin/ConfirmDialog';
 import { useAdminCategoriesQuery } from '@/components/admin/ProductForm';
 import { LoadingSpinner, LoadingState } from '@/components/ui/LoadingSpinner';
 import { api, normalizeError } from '@/lib/api';
+import { asArray } from '@/lib/asArray';
 import { toast } from '@/lib/toast';
 import {
   DISCOUNT_STATUS_LABELS,
@@ -44,7 +45,7 @@ export default function AdminDiscountsPage() {
     error,
   } = useQuery({
     queryKey: ['admin-discounts'],
-    queryFn: () => api.get<ApiDiscount[]>('/discounts/items/'),
+    queryFn: async () => asArray<ApiDiscount>(await api.get('/discounts/items/')),
   });
   const { data: categories = [] } = useAdminCategoriesQuery();
   const categoryNames = useMemo(

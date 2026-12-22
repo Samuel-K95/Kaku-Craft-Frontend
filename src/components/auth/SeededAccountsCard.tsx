@@ -17,8 +17,8 @@ export const SEEDED_ACCOUNTS: SeededAccount[] = [
   {
     role: 'Customer',
     roleKey: 'customer',
-    email: 'customer@kakucraft.com',
-    password: 'KakuCustomer2024!',
+    email: 'customer@kekucraft.com',
+    password: 'KekuCustomer2024!',
     badge: 'bg-emerald-100 text-emerald-800 border-emerald-300',
     description: 'Cart, 50% deposit checkout, custom orders & account dashboard',
     icon: User,
@@ -26,8 +26,8 @@ export const SEEDED_ACCOUNTS: SeededAccount[] = [
   {
     role: 'Expert / Artisan',
     roleKey: 'expert',
-    email: 'expert@kakucraft.com',
-    password: 'KakuExpert2024!',
+    email: 'expert@kekucraft.com',
+    password: 'KekuExpert2024!',
     badge: 'bg-amber-100 text-amber-800 border-amber-300',
     description: 'Artisan work queue, crafting progression & completion ETAs',
     icon: Palette,
@@ -35,8 +35,8 @@ export const SEEDED_ACCOUNTS: SeededAccount[] = [
   {
     role: 'Admin',
     roleKey: 'admin',
-    email: 'admin@kakucraft.com',
-    password: 'KakuAdmin2024!',
+    email: 'admin@kekucraft.com',
+    password: 'KekuAdmin2024!',
     badge: 'bg-purple-100 text-purple-800 border-purple-300',
     description: 'Verify deposit receipts, manage catalog, orders & content',
     icon: Shield,
@@ -44,8 +44,8 @@ export const SEEDED_ACCOUNTS: SeededAccount[] = [
   {
     role: 'Super Admin',
     roleKey: 'super_admin',
-    email: 'superadmin@kakucraft.com',
-    password: 'KakuSuperAdmin2024!',
+    email: 'superadmin@kekucraft.com',
+    password: 'KekuSuperAdmin2024!',
     badge: 'bg-rose-100 text-rose-800 border-rose-300',
     description: 'Full store oversight, staff permissions, and user impersonation',
     icon: Shield,
@@ -83,8 +83,8 @@ export function SeededAccountsCard({ onSelectAccount, selectedEmail }: SeededAcc
             </h3>
             <p className="text-[11px] text-[#2C302E]/60 mt-0.5">
               {onSelectAccount
-                ? 'Click any account to automatically fill login credentials.'
-                : 'Pre-seeded accounts ready for testing on the Sign In page.'}
+                ? 'Click any account to fill credentials. Seeds are pre-verified (no email link).'
+                : 'Pre-verified seed accounts for Sign In testing (skip email verification).'}
             </p>
           </div>
         </div>
