@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { ArrowLeft, Mail, UserPlus } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { useAuth } from '@/context/AuthContext';
+import { PasswordField } from '@/components/auth/PasswordField';
 import { LoadingSpinner, LoadingState } from '@/components/ui/LoadingSpinner';
 import { canAccessExpertDesk, isAdminUser, isExpertUser } from '@/lib/roles';
 import { toast } from '@/lib/toast';
@@ -212,6 +213,7 @@ function RegisterForm() {
 
       <form
         onSubmit={handleSubmit}
+        method="post"
         className="space-y-5 bg-[#EFEBE4]/80 backdrop-blur-md p-8 sm:p-10 rounded-[36px] border border-[#EFEBE4] shadow-sm"
       >
         {error && (
@@ -221,62 +223,66 @@ function RegisterForm() {
         )}
 
         <div className="space-y-2">
-          <label className="text-[10px] uppercase tracking-[0.2em] font-bold text-[#2C302E]">
+          <label
+            htmlFor="register-name"
+            className="text-[10px] uppercase tracking-[0.2em] font-bold text-[#2C302E]"
+          >
             Full Name
           </label>
           <input
+            id="register-name"
+            name="name"
             type="text"
             value={fullName}
             onChange={(e) => setFullName(e.target.value)}
             placeholder="e.g. Sara Tekle"
             required
+            autoComplete="name"
             className="w-full bg-[#FDFBF7]/60 border border-[#EFEBE4] rounded-2xl px-5 py-3.5 text-sm outline-none focus:border-[#B85D43]/40 transition-colors"
           />
         </div>
 
         <div className="space-y-2">
-          <label className="text-[10px] uppercase tracking-[0.2em] font-bold text-[#2C302E]">
+          <label
+            htmlFor="register-email"
+            className="text-[10px] uppercase tracking-[0.2em] font-bold text-[#2C302E]"
+          >
             Email
           </label>
           <input
+            id="register-email"
+            name="email"
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="e.g. sara@example.com"
             required
+            autoComplete="email"
             className="w-full bg-[#FDFBF7]/60 border border-[#EFEBE4] rounded-2xl px-5 py-3.5 text-sm outline-none focus:border-[#B85D43]/40 transition-colors"
           />
         </div>
 
-        <div className="space-y-2">
-          <label className="text-[10px] uppercase tracking-[0.2em] font-bold text-[#2C302E]">
-            Password (min 8 characters)
-          </label>
-          <input
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="••••••••"
-            required
-            minLength={8}
-            className="w-full bg-[#FDFBF7]/60 border border-[#EFEBE4] rounded-2xl px-5 py-3.5 text-sm outline-none focus:border-[#B85D43]/40 transition-colors"
-          />
-        </div>
+        <PasswordField
+          id="register-password"
+          name="new-password"
+          label="Password (min 8 characters)"
+          value={password}
+          onChange={setPassword}
+          autoComplete="new-password"
+          required
+          minLength={8}
+        />
 
-        <div className="space-y-2">
-          <label className="text-[10px] uppercase tracking-[0.2em] font-bold text-[#2C302E]">
-            Confirm Password
-          </label>
-          <input
-            type="password"
-            value={confirm}
-            onChange={(e) => setConfirm(e.target.value)}
-            placeholder="••••••••"
-            required
-            minLength={8}
-            className="w-full bg-[#FDFBF7]/60 border border-[#EFEBE4] rounded-2xl px-5 py-3.5 text-sm outline-none focus:border-[#B85D43]/40 transition-colors"
-          />
-        </div>
+        <PasswordField
+          id="register-confirm-password"
+          name="confirm-password"
+          label="Confirm Password"
+          value={confirm}
+          onChange={setConfirm}
+          autoComplete="new-password"
+          required
+          minLength={8}
+        />
 
         <button
           type="submit"

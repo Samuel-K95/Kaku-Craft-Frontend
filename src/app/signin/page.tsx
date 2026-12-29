@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { ArrowLeft, LogIn } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { useAuth } from '@/context/AuthContext';
+import { PasswordField } from '@/components/auth/PasswordField';
 import { LoadingSpinner, LoadingState } from '@/components/ui/LoadingSpinner';
 import { canAccessExpertDesk, isAdminUser, isExpertUser } from '@/lib/roles';
 import { toast } from '@/lib/toast';
@@ -166,6 +167,7 @@ function SignInForm() {
 
       <form
         onSubmit={handleSubmit}
+        method="post"
         className="space-y-5 bg-[#EFEBE4]/80 backdrop-blur-md p-8 sm:p-10 rounded-[36px] border border-[#EFEBE4] shadow-sm"
       >
         {error && (
@@ -185,40 +187,42 @@ function SignInForm() {
         )}
 
         <div className="space-y-2">
-          <label className="text-[10px] uppercase tracking-[0.2em] font-bold text-[#2C302E]">
+          <label
+            htmlFor="signin-email"
+            className="text-[10px] uppercase tracking-[0.2em] font-bold text-[#2C302E]"
+          >
             Email
           </label>
           <input
+            id="signin-email"
+            name="username"
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="e.g. you@example.com"
             required
+            autoComplete="username"
             className="w-full bg-[#FDFBF7]/60 border border-[#EFEBE4] rounded-2xl px-5 py-3.5 text-sm outline-none focus:border-[#B85D43]/40 transition-colors"
           />
         </div>
 
-        <div className="space-y-2">
-          <div className="flex items-center justify-between gap-3">
-            <label className="text-[10px] uppercase tracking-[0.2em] font-bold text-[#2C302E]">
-              Password
-            </label>
+        <PasswordField
+          id="signin-password"
+          name="password"
+          label="Password"
+          value={password}
+          onChange={setPassword}
+          autoComplete="current-password"
+          required
+          labelAction={
             <Link
               href="/forgot-password"
               className="text-[10px] uppercase tracking-widest font-bold text-[#B85D43] hover:opacity-80"
             >
               Forgot password?
             </Link>
-          </div>
-          <input
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="••••••••"
-            required
-            className="w-full bg-[#FDFBF7]/60 border border-[#EFEBE4] rounded-2xl px-5 py-3.5 text-sm outline-none focus:border-[#B85D43]/40 transition-colors"
-          />
-        </div>
+          }
+        />
 
         <button
           type="submit"
