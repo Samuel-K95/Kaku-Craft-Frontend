@@ -2,6 +2,8 @@ import path from 'path';
 import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
+  // Docker / Azure Container Apps: ship a minimal Node server.
+  output: 'standalone',
   // Keep Turbopack rooted on this app — a Desktop-level package-lock was making
   // it watch the whole Desktop and Fast-Refresh-loop the storefront.
   turbopack: {
@@ -87,6 +89,12 @@ const nextConfig: NextConfig = {
         port: '',
         pathname: '/**',
       },
+      {
+        protocol: 'https',
+        hostname: '*.azurecontainerapps.io',
+        port: '',
+        pathname: '/**',
+      },
     ],
   },
   async headers() {
@@ -111,7 +119,7 @@ const nextConfig: NextConfig = {
               "img-src 'self' data: blob: https: http://127.0.0.1:8000 http://localhost:8000",
               "media-src 'self' blob: https://www.tiktok.com https://*.tiktok.com https://*.tiktokcdn.com",
               "frame-src 'self' https://www.tiktok.com https://*.tiktok.com",
-              "connect-src 'self' http://127.0.0.1:8000 http://localhost:8000 ws://127.0.0.1:8000 ws://localhost:8000 https:",
+              "connect-src 'self' http://127.0.0.1:8000 http://localhost:8000 ws://127.0.0.1:8000 ws://localhost:8000 https: wss:",
               "frame-ancestors 'none'",
               "base-uri 'self'",
               "form-action 'self'",

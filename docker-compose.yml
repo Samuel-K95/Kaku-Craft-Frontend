@@ -1,0 +1,20 @@
+services:
+  web:
+    build:
+      context: .
+      args:
+        # Browser talks to the API on the host; the Next BFF inside the container
+        # reaches Django via host.docker.internal.
+        # Override at build time for Azure:
+        #   --build-arg NEXT_PUBLIC_API_URL=https://<api>.azurecontainerapps.io/api
+        NEXT_PUBLIC_API_URL: http://host.docker.internal:8000/api
+        NEXT_PUBLIC_WS_URL: ws://127.0.0.1:8000/ws
+    container_name: keku-web
+    ports:
+      - "3000:3000"
+    environment:
+      PORT: "3000"
+      HOSTNAME: "0.0.0.0"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
