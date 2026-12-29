@@ -31,8 +31,8 @@ interface StrandConfig {
 const STRANDS: StrandConfig[] = [
   // 1. Spun Terracotta Highland Wool (Deep loops with twisted plies)
   {
-    baseColor: '#B85D43',
-    twistHighlight: '#D4A373',
+    baseColor: '#D11380',
+    twistHighlight: '#FF7AB8',
     shadowColor: 'rgba(44, 48, 46, 0.16)',
     radius: 4.5,
     speed: 0.00045,
@@ -57,7 +57,7 @@ const STRANDS: StrandConfig[] = [
   },
   // 3. Raw Warm Alpaca Twine (Tightly Spun Fiber Tail)
   {
-    baseColor: '#D4A373',
+    baseColor: '#D11380',
     twistHighlight: '#EFEBE4',
     shadowColor: 'rgba(44, 48, 46, 0.10)',
     radius: 3.2,
@@ -77,7 +77,7 @@ const TWIST_ALPHA_BUCKETS = 4;
 
 export const FloatingYarnThreads: React.FC<Partial<FloatingYarnProps>> = ({
   side = 'left',
-  color = '#B85D43',
+  color = '#D11380',
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const prefersReducedMotion = usePrefersReducedMotion();

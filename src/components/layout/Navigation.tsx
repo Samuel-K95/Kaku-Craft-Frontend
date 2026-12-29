@@ -13,6 +13,7 @@ import { NotificationMenu } from '@/components/layout/NotificationMenu';
 import { canAccessExpertDesk, isAdminUser } from '@/lib/roles';
 import { useAuth } from '@/context/AuthContext';
 import { useCart } from '@/context/CartContext';
+import { BrandLogo } from '@/components/brand/BrandLogo';
 
 export const Navigation: React.FC<{ cartCount?: number }> = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -125,19 +126,13 @@ export const Navigation: React.FC<{ cartCount?: number }> = () => {
           {/* Brand Crest */}
           <Link 
             href="/"
-            className="cursor-pointer flex items-center space-x-2 sm:space-x-3 group"
+            className="cursor-pointer flex items-center group"
+            aria-label="ከኩ Craft home"
           >
-            <div className="relative w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-[#FDFBF7] flex items-center justify-center border border-[#D4A373]/50 group-hover:scale-105 transition-transform duration-500 shadow-sm">
-              <span className="font-serif font-black text-base sm:text-lg tracking-tighter text-[#1C4E4F]">ከኩ</span>
-            </div>
-            <div className="flex flex-col">
-              <span className="font-serif text-lg sm:text-xl tracking-[0.15em] font-bold text-[#2C302E] leading-none">
-                KEKU
-              </span>
-              <span className="font-sans text-[8px] sm:text-[9px] tracking-[0.3em] sm:tracking-[0.35em] text-[#D4A373] uppercase font-bold">
-                Craft • Studio
-              </span>
-            </div>
+            <BrandLogo
+              priority
+              className="h-11 w-auto sm:h-14 group-hover:scale-105 transition-transform duration-500"
+            />
           </Link>
 
         {/* Right Utilities */}
