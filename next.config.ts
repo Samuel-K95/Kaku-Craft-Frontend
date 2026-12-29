@@ -3,7 +3,9 @@ import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
   // Docker / Azure Container Apps: ship a minimal Node server.
-  output: 'standalone',
+  // Vercel injects its own adapter; Next 16.3 + standalone fails that build
+  // looking for `.next/next-server.js.nft.json`.
+  output: process.env.VERCEL ? undefined : 'standalone',
   // Keep Turbopack rooted on this app — a Desktop-level package-lock was making
   // it watch the whole Desktop and Fast-Refresh-loop the storefront.
   turbopack: {
