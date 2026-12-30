@@ -15,7 +15,7 @@ export const ADMIN_USERS: AdminUser[] = [
     email: 'admin@kekucraft.com',
     fullName: 'Keku Admin',
     role: 'ADMIN',
-    avatarUrl: 'https://i.pravatar.cc/150?img=68',
+    avatarUrl: null,
     joinedAt: '2025-01-10T10:00:00Z',
   },
   {
@@ -23,7 +23,7 @@ export const ADMIN_USERS: AdminUser[] = [
     email: 'customer@example.com',
     fullName: 'Yodit Alemu',
     role: 'CUSTOMER',
-    avatarUrl: 'https://i.pravatar.cc/150?img=47',
+    avatarUrl: null,
     joinedAt: '2025-06-12T10:00:00Z',
   },
   {
@@ -31,7 +31,7 @@ export const ADMIN_USERS: AdminUser[] = [
     email: 'selam@example.com',
     fullName: 'Selam Bekele',
     role: 'CUSTOMER',
-    avatarUrl: 'https://i.pravatar.cc/150?img=32',
+    avatarUrl: null,
     joinedAt: '2025-08-02T10:00:00Z',
   },
   {
@@ -39,7 +39,7 @@ export const ADMIN_USERS: AdminUser[] = [
     email: 'helen@example.com',
     fullName: 'Helen Tadesse',
     role: 'CUSTOMER',
-    avatarUrl: 'https://i.pravatar.cc/150?img=20',
+    avatarUrl: null,
     joinedAt: '2025-09-18T10:00:00Z',
   },
   {
@@ -47,7 +47,7 @@ export const ADMIN_USERS: AdminUser[] = [
     email: 'meron.expert@kekucraft.com',
     fullName: 'Meron Assefa',
     role: 'EXPERT',
-    avatarUrl: 'https://i.pravatar.cc/150?img=12',
+    avatarUrl: null,
     joinedAt: '2025-03-01T10:00:00Z',
   },
   {
@@ -55,7 +55,7 @@ export const ADMIN_USERS: AdminUser[] = [
     email: 'abel.expert@kekucraft.com',
     fullName: 'Abel Girma',
     role: 'EXPERT',
-    avatarUrl: 'https://i.pravatar.cc/150?img=15',
+    avatarUrl: null,
     joinedAt: '2025-04-14T10:00:00Z',
   },
   {
@@ -63,7 +63,7 @@ export const ADMIN_USERS: AdminUser[] = [
     email: 'sara.expert@kekucraft.com',
     fullName: 'Sara Negash',
     role: 'EXPERT',
-    avatarUrl: 'https://i.pravatar.cc/150?img=25',
+    avatarUrl: null,
     joinedAt: '2025-05-20T10:00:00Z',
   },
   {
@@ -71,7 +71,7 @@ export const ADMIN_USERS: AdminUser[] = [
     email: 'ops@kekucraft.com',
     fullName: 'Liya Ops',
     role: 'ADMIN',
-    avatarUrl: 'https://i.pravatar.cc/150?img=44',
+    avatarUrl: null,
     joinedAt: '2025-02-01T10:00:00Z',
   },
 ];

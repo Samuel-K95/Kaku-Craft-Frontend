@@ -1,9 +1,9 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import Image from 'next/image';
 import { CheckCircle2, LogOut, Send, UploadCloud } from 'lucide-react';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
+import { UserAvatar } from '@/components/ui/UserAvatar';
 import { normalizeError } from '@/lib/api';
 import type { User } from '@/types/auth';
 import type { ApiTelegramLink } from '@/types/notifications';
@@ -134,15 +134,13 @@ export function ProfileSection({
 
         <form className="space-y-5 sm:space-y-6" onSubmit={handleProfileSubmit}>
           <div className="flex flex-col sm:flex-row sm:items-center gap-4">
-            <div className="relative w-16 h-16 rounded-full overflow-hidden border-2 border-[#D4A373]/40 shadow-sm shrink-0 bg-[#EFEBE4]">
-              {displayAvatar ? (
-                <Image src={displayAvatar} alt="Avatar" fill sizes="64px" className="object-cover" />
-              ) : (
-                <div className="w-full h-full flex items-center justify-center font-serif text-2xl text-[#2C302E]">
-                  {user.fullName.charAt(0)}
-                </div>
-              )}
-            </div>
+            <UserAvatar
+              name={user.fullName}
+              src={displayAvatar}
+              size={64}
+              className="border-2 border-[#D4A373]/40 shadow-sm"
+              textClassName="text-2xl"
+            />
             <div className="flex flex-col sm:flex-row sm:items-center gap-2 min-w-0">
               <label className="cursor-pointer inline-flex items-center justify-center gap-2 border border-[#2C302E]/15 text-[#2C302E] px-5 py-3 rounded-full text-[10px] font-bold tracking-widest uppercase hover:bg-[#EFEBE4] transition-colors">
                 <UploadCloud className="w-3.5 h-3.5" />

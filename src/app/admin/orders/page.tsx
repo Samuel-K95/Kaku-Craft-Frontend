@@ -7,6 +7,7 @@ import { AlertCircle, Banknote, ChevronRight, Eye, Phone, Plus, Search, X } from
 import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
 import { StatusBadge } from '@/components/admin/StatusBadge';
 import { LoadingState } from '@/components/ui/LoadingSpinner';
+import { getInitials } from '@/lib/initials';
 import { api, normalizeError } from '@/lib/api';
 import { asArray } from '@/lib/asArray';
 import { CHANNEL_LABELS, lineNeedsExpert, orderNumber } from '@/lib/adminOrders';
@@ -286,8 +287,8 @@ export default function AdminOrdersPage() {
                       key={name}
                       className="inline-flex items-center gap-1.5 rounded-full bg-[#52796F]/10 py-0.5 pl-0.5 pr-2.5 text-[10px] font-bold text-[#52796F]"
                     >
-                      <span className="flex size-4 items-center justify-center rounded-full bg-[#52796F] text-[8px] text-white">
-                        {name.charAt(0).toUpperCase()}
+                      <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-[#52796F] px-1 text-[8px] text-white">
+                        {getInitials(name)}
                       </span>
                       {name}
                     </span>

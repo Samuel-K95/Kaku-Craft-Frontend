@@ -83,7 +83,7 @@ export function SeededAccountsCard({ onSelectAccount, selectedEmail }: SeededAcc
             </h3>
             <p className="text-[11px] text-[#2C302E]/60 mt-0.5">
               {onSelectAccount
-                ? 'Click any account to fill credentials. Seeds are pre-verified (no email link).'
+                ? 'Click any account to fill credentials. Seeds are pre-verified (no verification code).'
                 : 'Pre-verified seed accounts for Sign In testing (skip email verification).'}
             </p>
           </div>

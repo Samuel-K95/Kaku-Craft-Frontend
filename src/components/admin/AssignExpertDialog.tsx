@@ -18,6 +18,7 @@ import {
   adminSecondaryButtonClass,
 } from '@/components/admin/formStyles';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
+import { UserAvatar } from '@/components/ui/UserAvatar';
 import { api, normalizeError } from '@/lib/api';
 import { toast } from '@/lib/toast';
 import { formatDateOnly } from '@/lib/dates';
@@ -131,14 +132,13 @@ export function AssignExpertDialog({ item, experts, workloadById, onOpenChange }
                         : 'border-[#EFEBE4] hover:border-[#D4A373] hover:bg-[#EFEBE4]/40'
                     )}
                   >
-                    <span
-                      className={cn(
-                        'flex size-10 shrink-0 items-center justify-center rounded-full font-serif text-base font-bold',
-                        selected ? 'bg-[#B85D43] text-white' : 'bg-[#52796F]/15 text-[#52796F]'
-                      )}
-                    >
-                      {ex.full_name.charAt(0).toUpperCase()}
-                    </span>
+                    <UserAvatar
+                      name={ex.full_name}
+                      src={ex.profile_picture}
+                      size={40}
+                      className={selected ? 'border-[#B85D43] bg-[#B85D43]' : 'bg-[#52796F]/15'}
+                      textClassName={selected ? 'text-white' : 'text-[#52796F]'}
+                    />
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-2">
                         <span className="truncate text-sm font-bold text-[#2C302E]">{ex.full_name}</span>

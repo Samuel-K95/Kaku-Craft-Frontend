@@ -1,12 +1,12 @@
 'use client';
 
 import React from 'react';
-import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Banknote, Scissors } from 'lucide-react';
 import { RoleGate } from '@/components/auth/RoleGate';
 import { useAuth } from '@/context/AuthContext';
+import { UserAvatar } from '@/components/ui/UserAvatar';
 import { cn } from '@/lib/utils';
 
 const EXPERT_NAV = [
@@ -46,21 +46,13 @@ function ExpertShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="flex items-center gap-4 bg-[#EFEBE4]/50 border border-[#EFEBE4] rounded-[24px] px-5 py-4">
-            <div className="relative w-12 h-12 rounded-full overflow-hidden border-2 border-[#D4A373]/40 shrink-0 bg-[#EFEBE4]">
-              {user?.avatarUrl ? (
-                <Image
-                  src={user.avatarUrl}
-                  alt={user?.fullName || 'Expert'}
-                  fill
-                  sizes="48px"
-                  className="object-cover"
-                />
-              ) : (
-                <div className="absolute inset-0 flex items-center justify-center font-serif text-lg font-bold text-[#52796F]">
-                  {(user?.fullName || 'E').charAt(0).toUpperCase()}
-                </div>
-              )}
-            </div>
+            <UserAvatar
+              name={user?.fullName || 'Expert'}
+              src={user?.avatarUrl}
+              size={48}
+              className="border-2 border-[#D4A373]/40"
+              textClassName="text-[#52796F]"
+            />
             <div>
               <p className="font-serif text-lg font-bold">{user?.fullName || 'Expert'}</p>
               <p className="text-[10px] uppercase tracking-widest font-bold text-[#52796F]">

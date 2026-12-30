@@ -34,12 +34,11 @@ function SignInForm() {
   const registerHref = nextPath
     ? `/register?next=${encodeURIComponent(nextPath)}`
     : '/register';
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(searchParams.get('email')?.trim() || '');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [needsVerification, setNeedsVerification] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [resending, setResending] = useState(false);
 
   useEffect(() => {
     if (authLoading || !isAuthenticated || !user) return;
@@ -73,27 +72,11 @@ function SignInForm() {
     setNeedsVerification(false);
   };
 
-  const handleResend = async () => {
-    if (!email.trim()) return;
-    setResending(true);
-    try {
-      const res = await fetch('/api/auth/resend-verification', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: email.trim() }),
-      });
-      const data = (await res.json().catch(() => ({}))) as { detail?: string };
-      toast.success(
-        typeof data.detail === 'string'
-          ? data.detail
-          : 'If that account needs verification, a new link was sent.',
-        'Check your inbox'
-      );
-    } catch {
-      toast.error('Could not resend verification email.', 'Try again');
-    } finally {
-      setResending(false);
-    }
+  const goToVerify = () => {
+    const params = new URLSearchParams();
+    if (email.trim()) params.set('email', email.trim());
+    if (nextPath) params.set('next', nextPath);
+    router.push(`/verify-email?${params.toString()}`);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -107,7 +90,17 @@ function SignInForm() {
       setError(result.error);
       if (result.code === 'email_not_verified') {
         setNeedsVerification(true);
-        toast.info('Verify your email to continue.', 'Almost there');
+        toast.info('Enter the 6-digit code from your email to continue.', 'Almost there');
+        try {
+          await fetch('/api/auth/resend-verification', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: email.trim() }),
+          });
+        } catch {
+          // The verify page can resend if this request fails.
+        }
+        goToVerify();
       } else {
         toast.error(result.error, 'Sign in failed');
       }
@@ -176,11 +169,10 @@ function SignInForm() {
             {needsVerification && (
               <button
                 type="button"
-                onClick={() => void handleResend()}
-                disabled={resending}
-                className="underline underline-offset-2 font-semibold hover:opacity-80 disabled:opacity-50"
+                onClick={goToVerify}
+                className="underline underline-offset-2 font-semibold hover:opacity-80"
               >
-                {resending ? 'Sending…' : 'Resend verification email'}
+                Enter verification code
               </button>
             )}
           </div>

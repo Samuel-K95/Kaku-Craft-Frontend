@@ -6,7 +6,7 @@ export const MOCK_USERS: MockUser[] = [
     email: 'customer@example.com',
     fullName: 'Yodit Alemu',
     role: 'CUSTOMER',
-    avatarUrl: 'https://i.pravatar.cc/150?img=47',
+    avatarUrl: null,
     joinedAt: '2025-06-12T10:00:00Z',
   },
   {
@@ -14,7 +14,7 @@ export const MOCK_USERS: MockUser[] = [
     email: 'admin@kekucraft.com',
     fullName: 'Keku Admin',
     role: 'ADMIN',
-    avatarUrl: 'https://i.pravatar.cc/150?img=68',
+    avatarUrl: null,
     joinedAt: '2025-01-10T10:00:00Z',
   },
   {
@@ -22,7 +22,7 @@ export const MOCK_USERS: MockUser[] = [
     email: 'meron.expert@kekucraft.com',
     fullName: 'Meron Assefa',
     role: 'EXPERT',
-    avatarUrl: 'https://i.pravatar.cc/150?img=12',
+    avatarUrl: null,
     joinedAt: '2025-03-01T10:00:00Z',
   },
 ];

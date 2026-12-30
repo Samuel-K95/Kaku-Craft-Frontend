@@ -2,7 +2,6 @@
 
 import React from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   LayoutDashboard,
@@ -19,6 +18,7 @@ import {
   Store,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
+import { UserAvatar } from '@/components/ui/UserAvatar';
 import { toast } from '@/lib/toast';
 
 const NAV = [
@@ -44,15 +44,12 @@ export const AdminSidebar: React.FC = () => {
       <div className="bg-[#EFEBE4] p-5 sm:p-6 rounded-[28px] border border-[#D4A373]/20 shadow-sm flex flex-col h-full max-h-[inherit] overflow-hidden">
         {/* Profile — stays put */}
         <div className="flex items-center space-x-4 mb-5 shrink-0">
-          <div className="relative w-14 h-14 rounded-full overflow-hidden border-2 border-[#D4A373]/40 shadow-sm shrink-0">
-            <Image
-              src={user?.avatarUrl || 'https://i.pravatar.cc/150?img=68'}
-              alt={user?.fullName || 'Admin'}
-              fill
-              sizes="56px"
-              className="object-cover"
-            />
-          </div>
+          <UserAvatar
+            name={user?.fullName || 'Admin'}
+            src={user?.avatarUrl}
+            size={56}
+            className="border-2 border-[#D4A373]/40 shadow-sm"
+          />
           <div className="min-w-0">
             <p className="font-serif text-xl text-[#2C302E] font-bold truncate">
               {user?.fullName || 'Admin'}

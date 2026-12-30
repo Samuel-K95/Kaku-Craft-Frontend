@@ -103,7 +103,7 @@ export interface AdminUser {
   email: string;
   fullName: string;
   role: AdminRole;
-  avatarUrl?: string;
+  avatarUrl?: string | null;
   joinedAt: string;
 }
 

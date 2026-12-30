@@ -1,8 +1,8 @@
 'use client';
 
 import React from 'react';
-import Image from 'next/image';
 import { LogOut } from 'lucide-react';
+import { UserAvatar } from '@/components/ui/UserAvatar';
 import type { AccountTab, AccountTabDef } from '@/components/account/types';
 import type { User } from '@/types/auth';
 
@@ -87,15 +87,12 @@ export function AccountShell({
             <div className="sticky top-8 space-y-6">
               <div className="bg-[#EFEBE4]/50 p-6 rounded-[28px] border border-[#EFEBE4] backdrop-blur-sm">
                 <div className="flex items-center space-x-4 mb-8">
-                  <div className="relative w-14 h-14 rounded-full overflow-hidden border-2 border-[#D4A373]/40 shadow-sm bg-[#EFEBE4] shrink-0">
-                    {user.avatarUrl ? (
-                      <Image src={user.avatarUrl} alt={user.fullName} fill sizes="56px" className="object-cover" />
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center font-serif text-xl text-[#2C302E] font-bold">
-                        {user.fullName.charAt(0)}
-                      </div>
-                    )}
-                  </div>
+                  <UserAvatar
+                    name={user.fullName}
+                    src={user.avatarUrl}
+                    size={56}
+                    className="border-2 border-[#D4A373]/40 shadow-sm"
+                  />
                   <div className="min-w-0">
                     <p className="font-serif text-xl text-[#2C302E] font-bold truncate">
                       {user.fullName}

@@ -17,6 +17,7 @@ import {
   UserPlus,
 } from 'lucide-react';
 import { AdminBackLink } from '@/components/admin/AdminBackLink';
+import { getInitials } from '@/lib/initials';
 import { AssignExpertDialog, ExpertOption } from '@/components/admin/AssignExpertDialog';
 import { ConfirmDialog } from '@/components/admin/ConfirmDialog';
 import { LineProductionChip } from '@/components/admin/LineProductionChip';
@@ -139,7 +140,7 @@ function ExpertSlot({
     <div className="flex flex-col gap-3 rounded-2xl bg-[#EFEBE4]/45 px-4 py-3 sm:flex-row sm:items-center">
       <div className="flex min-w-0 flex-1 items-center gap-3">
         <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#52796F]/15 font-serif text-sm font-bold text-[#52796F]">
-          {(item.assigned_expert_name || '?').charAt(0).toUpperCase()}
+          {getInitials(item.assigned_expert_name)}
         </span>
         <div className="min-w-0">
           <p className="truncate text-sm font-bold text-[#2C302E]">{item.assigned_expert_name}</p>

@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import Image from 'next/image';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { ArrowDown, ArrowUp, Search, UserRoundSearch } from 'lucide-react';
@@ -9,6 +8,7 @@ import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
 import { RoleBadge } from '@/components/admin/StatusBadge';
 import { ConfirmDialog } from '@/components/admin/ConfirmDialog';
 import { LoadingState } from '@/components/ui/LoadingSpinner';
+import { UserAvatar } from '@/components/ui/UserAvatar';
 import { useAuth } from '@/context/AuthContext';
 import { api, normalizeError } from '@/lib/api';
 import { asArray } from '@/lib/asArray';
@@ -194,15 +194,7 @@ export default function AdminUsersPage() {
                   <tr key={u.id} className="border-b border-[#EFEBE4]/70 last:border-0">
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-3">
-                        <div className="relative w-10 h-10 rounded-full overflow-hidden border border-[#D4A373]/30 shrink-0">
-                          <Image
-                            src={u.profile_picture || 'https://i.pravatar.cc/150'}
-                            alt={u.full_name}
-                            fill
-                            sizes="40px"
-                            className="object-cover"
-                          />
-                        </div>
+                        <UserAvatar name={u.full_name} src={u.profile_picture} size={40} />
                         <div className="min-w-0">
                           <p className="font-serif text-lg font-bold text-[#2C302E] truncate">
                             {u.full_name}
