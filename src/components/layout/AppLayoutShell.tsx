@@ -21,14 +21,16 @@ export function AppLayoutShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
 
   // Top navigation and footer are exclusively for customer/public storefront pages.
-  // Hidden on Auth (/signin, /register), Admin (/admin/*), and Expert (/expert/*) workspaces.
+  // Hidden on Auth (/signin, /register, /verify-email), Admin (/admin/*), and Expert (/expert/*) workspaces.
   const isCustomerPage =
     !pathname.startsWith('/signin') &&
     !pathname.startsWith('/register') &&
+    !pathname.startsWith('/verify-email') &&
     !pathname.startsWith('/admin') &&
     !pathname.startsWith('/expert');
 
-  const isAuthPage = pathname === '/signin' || pathname === '/register';
+  const isAuthPage =
+    pathname === '/signin' || pathname === '/register' || pathname === '/verify-email';
   const showAmbientMotion = isMarketingStorefront(pathname);
 
   return (
