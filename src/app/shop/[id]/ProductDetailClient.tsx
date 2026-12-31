@@ -169,6 +169,10 @@ export default function ProductDetailClient({ product, relatedProducts }: Produc
               <p className="text-sm text-[#2C302E]/80 leading-relaxed max-w-md font-medium">
                 {product.description}
               </p>
+              <p className="text-xs sm:text-sm text-[#2C302E]/70 leading-relaxed max-w-md font-medium rounded-2xl border border-[#D4A373]/30 bg-[#EFEBE4]/70 px-4 py-3">
+                Each item is unique and handmade with love and care. If this piece is not identical to every
+                other item, that difference shows it is authentic.
+              </p>
             </div>
 
             {/* Size — clothing only; stock is per size */}
@@ -337,7 +341,7 @@ export default function ProductDetailClient({ product, relatedProducts }: Produc
               <div className="space-y-6">
                 <h2 className="font-serif text-3xl text-[#2C302E]">See It In Motion.</h2>
                 <p className="text-sm text-[#2C302E]/70 max-w-md leading-relaxed font-medium">
-                  Watch this piece in motion — studio clips from Addis Ababa, from yarn to the final stitch.
+                  Watch this piece in motion: studio clips from Addis Ababa, from yarn to the final stitch.
                 </p>
                 <a
                   href={product.videoUrl}

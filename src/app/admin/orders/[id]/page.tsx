@@ -161,7 +161,7 @@ function ExpertSlot({
       <div className="flex flex-wrap items-center gap-2 sm:gap-3">
         <div className="text-left sm:text-right">
           <p className="font-mono text-sm font-bold text-[#2C302E]">
-            {item.expert_fee != null ? formatEtb(item.expert_fee) : '—'}
+            {item.expert_fee != null ? formatEtb(item.expert_fee) : '-'}
           </p>
           {payout && <PayoutStatusBadge status={payout} className="mt-0.5" />}
         </div>

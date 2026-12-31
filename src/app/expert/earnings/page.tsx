@@ -20,7 +20,7 @@ type StatusFilter = 'all' | ExpertPayoutStatus;
 const TABS: StatusFilter[] = ['all', 'due', 'pending', 'paid'];
 
 function formatDateTime(iso?: string | null) {
-  if (!iso) return '—';
+  if (!iso) return '-';
   return new Date(iso).toLocaleString(undefined, {
     month: 'short',
     day: 'numeric',
@@ -145,7 +145,7 @@ export default function ExpertEarningsPage() {
               <div className="flex items-center gap-3 shrink-0">
                 <div className="text-right">
                   <p className="font-mono text-lg font-bold text-[#2C302E]">
-                    {row.expert_fee != null ? formatEtb(row.expert_fee) : '—'}
+                    {row.expert_fee != null ? formatEtb(row.expert_fee) : '-'}
                   </p>
                   <PayoutStatusBadge status={row.expert_payout_status} forExpert className="mt-1" />
                 </div>

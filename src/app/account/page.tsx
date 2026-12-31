@@ -147,7 +147,7 @@ export default function AccountPage() {
     onSuccess: () => {
       setQuoteError('');
       void queryClient.invalidateQueries({ queryKey: ['custom-orders'] });
-      toast.success('Quote accepted — next step is your deposit.', 'Quote confirmed');
+      toast.success('Quote accepted. Next step is your deposit.', 'Quote confirmed');
     },
     onError: (err) => {
       const msg = normalizeError(err);

@@ -88,8 +88,8 @@ export const TikTokSpotlight: React.FC = () => {
         </h2>
         <p className="text-xs sm:text-sm text-[#2C302E]/60 max-w-md font-medium leading-relaxed">
           {useCarouselLayout
-            ? 'Swipe the reels sideways — tap View more for the full TikTok feed.'
-            : 'Scroll to move through the reels — or use the arrows. Full feed lives on TikTok.'}
+            ? 'Swipe the reels sideways. Tap View more for the full TikTok feed.'
+            : 'Scroll to move through the reels, or use the arrows. Full feed lives on TikTok.'}
         </p>
       </div>
       <a

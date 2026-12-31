@@ -203,7 +203,7 @@ export default function AdminCustomOrdersPage() {
                     {order.customer_name || 'Customer'}
                   </p>
                   <p className="text-xs font-medium text-[#2C302E]/50 mt-1">
-                    {order.customer_email || '—'} ·{' '}
+                    {order.customer_email || '-'} ·{' '}
                     {order.created_at ? new Date(order.created_at).toLocaleDateString() : 'Recent'}
                   </p>
                 </div>
@@ -229,7 +229,7 @@ export default function AdminCustomOrdersPage() {
                 <div className="rounded-2xl bg-[#EFEBE4]/50 border border-[#EFEBE4] p-4">
                   <p className={adminLabelClass}>Quoted</p>
                   <p className="font-mono font-bold text-lg mt-1">
-                    {order.quoted_price ? formatEtb(order.quoted_price) : '—'}
+                    {order.quoted_price ? formatEtb(order.quoted_price) : '-'}
                   </p>
                 </div>
                 <div className="rounded-2xl bg-[#EFEBE4]/50 border border-[#EFEBE4] p-4">
@@ -241,7 +241,7 @@ export default function AdminCustomOrdersPage() {
                 <div className="rounded-2xl bg-[#EFEBE4]/50 border border-[#EFEBE4] p-4">
                   <p className={adminLabelClass}>Remaining</p>
                   <p className="font-mono font-bold text-lg mt-1 text-[#B85D43]">
-                    {order.remaining_amount ? formatEtb(order.remaining_amount) : '—'}
+                    {order.remaining_amount ? formatEtb(order.remaining_amount) : '-'}
                   </p>
                 </div>
               </div>

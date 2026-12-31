@@ -359,7 +359,7 @@ export const InboxPanel: React.FC<{
         <div className="hidden lg:flex flex-1 flex-col items-center justify-center p-8 text-center space-y-3">
           <p className="font-serif text-2xl text-[#2C302E]">Select a conversation</p>
           <p className="text-sm text-[#2C302E]/55 max-w-xs">
-            Or start a new thread — the studio replies here.
+            Or start a new thread. The studio replies here.
           </p>
           <button
             type="button"

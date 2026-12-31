@@ -144,7 +144,7 @@ export function buildWritePayload(p: ProductDraft, categories: ApiCategory[]) {
   return {
     name: p.name,
     category,
-    description: p.description || `${p.name} — handcrafted by ከኩ craft.`,
+    description: p.description || `${p.name}, handcrafted by ከኩ craft.`,
     price: p.price,
     size: clothing ? CLOTHING_SIZES.join(', ') : '',
     stock_quantity: stock,

@@ -34,7 +34,7 @@ type StatusFilter = 'all' | ExpertPayoutStatus;
 const STATUS_TABS: StatusFilter[] = ['all', 'due', 'pending', 'paid', 'unset'];
 
 function formatDateTime(iso?: string | null) {
-  if (!iso) return '—';
+  if (!iso) return '-';
   return new Date(iso).toLocaleString(undefined, {
     month: 'short',
     day: 'numeric',
@@ -314,10 +314,10 @@ function ExpertPayLedger() {
                       </Link>
                     </td>
                     <td className="px-4 py-4 hidden md:table-cell text-sm font-medium text-[#2C302E]/75">
-                      {row.expert_name || '—'}
+                      {row.expert_name || '-'}
                     </td>
                     <td className="px-4 py-4 font-mono text-sm font-bold">
-                      {row.expert_fee != null ? formatEtb(row.expert_fee) : '—'}
+                      {row.expert_fee != null ? formatEtb(row.expert_fee) : '-'}
                     </td>
                     <td className="px-4 py-4">
                       <PayoutStatusBadge status={row.expert_payout_status} />
@@ -329,7 +329,7 @@ function ExpertPayLedger() {
                           ? `Finished ${formatDateTime(row.expert_completed_at)}`
                           : row.assigned_at
                             ? `Assigned ${formatDateTime(row.assigned_at)}`
-                            : '—'}
+                            : '-'}
                     </td>
                     <td className="px-5 py-4 text-right">
                       {due && (

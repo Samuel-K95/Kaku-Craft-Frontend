@@ -89,13 +89,13 @@ export const AboutView: React.FC<{ initialProducts?: Product[] }> = ({
           </div>
 
           <h1 className="font-serif text-3xl sm:text-5xl md:text-6xl text-[#2C302E] leading-[1.05] tracking-tight px-1">
-            From yarn to glam —{' '}
+            From yarn to glam:{' '}
             <span className="italic font-normal text-[#B85D43]">made by hand.</span>
           </h1>
 
           <p className="text-xs sm:text-sm text-[#2C302E]/70 leading-relaxed font-sans max-w-lg mx-auto font-medium">
-            ከኩ craft (Keku craft) is an Addis Ababa studio for crochet jewelry, wearables, and custom pieces —
-            loop by loop, never by machine.
+            ከኩ craft (Keku craft) is an Addis Ababa studio for crochet jewelry, wearables, and custom pieces,
+            loop by loop, never by machine. Each piece is unique, handmade with love and care.
           </p>
         </div>
 
@@ -162,26 +162,34 @@ export const AboutView: React.FC<{ initialProducts?: Product[] }> = ({
               Our Story
             </span>
             <h2 className="font-serif text-3xl sm:text-4xl text-[#2C302E] leading-tight">
-              Jewelry & crochet that slays — crafted in Addis Ababa.
+              Jewelry & crochet that slays, crafted in Addis Ababa.
             </h2>
             <div className="w-16 h-0.5 bg-[#D4A373]" />
           </div>
 
           <div className="lg:col-span-7 space-y-6 text-[#2C302E]/80 font-sans text-sm sm:text-base leading-relaxed font-medium">
             <p>
-              <strong>ከኩ craft</strong> started as a love for yarn, color, and pieces you can wear every day —
+              <strong>ከኩ craft</strong> started as a love for yarn, color, and pieces you can wear every day,
               from keychain dolls and baby knits to cardigans, shrugs, and crop tops.
             </p>
             <p>
-              Every item is crocheted by hand. That means real hours of tension, finishing, and care — not
+              Every item is crocheted by hand. That means real hours of tension, finishing, and care, not
               factory yards cut from a roll. When you order from us, you are ordering a piece that did not exist
               until someone sat down and made it.
             </p>
+            <blockquote className="border-l-2 border-[#D4A373] pl-5 py-1 space-y-2">
+              <p className="font-serif italic text-xl sm:text-2xl text-[#2C302E] leading-snug">
+                “Each piece is unique, handmade with love and care.”
+              </p>
+              <p className="font-serif italic text-base sm:text-lg text-[#2C302E]/75 leading-relaxed">
+                No two items come out exactly the same. If a piece is not identical to every other piece, that
+                difference is part of what makes it authentic.
+              </p>
+            </blockquote>
             <p>
               We share work-in-progress and finished drops on Telegram and TikTok, take custom color and size
-              requests, and ship from Addis Ababa. Prices are in ETB
-              {featured ? ` — pieces in the shop start around ${formatEtb(Math.min(...products.map((p) => p.price)))}` : ''}
-              .
+              requests, and ship from Addis Ababa. Prices are in ETB.
+              {featured ? ` Pieces in the shop start around ${formatEtb(Math.min(...products.map((p) => p.price)))}.` : ''}
             </p>
             <div className="flex flex-wrap gap-3 pt-2">
               <Link
@@ -209,8 +217,8 @@ export const AboutView: React.FC<{ initialProducts?: Product[] }> = ({
             </div>
             <h3 className="font-serif text-xl text-[#2C302E] font-bold">Hand-looped only</h3>
             <p className="text-xs text-[#2C302E]/70 leading-relaxed font-sans font-medium">
-              No industrial crochet. Each cardigan, doll, or charm is shaped stitch by stitch with consistent
-              tension and finishing.
+              No industrial crochet. Each cardigan, doll, or charm is shaped stitch by stitch, with the small
+              variations that come from handmade work.
             </p>
           </div>
 
@@ -231,7 +239,7 @@ export const AboutView: React.FC<{ initialProducts?: Product[] }> = ({
             </div>
             <h3 className="font-serif text-xl text-[#2C302E] font-bold">Your colors, your fit</h3>
             <p className="text-xs text-[#2C302E]/70 leading-relaxed font-sans font-medium">
-              Tell us Medium through XXL, a colorway, or a custom doll idea — we will make it for you from the
+              Tell us Medium through XXL, a colorway, or a custom doll idea. We will make it for you from the
               Addis Ababa studio.
             </p>
           </div>
@@ -308,7 +316,7 @@ export const AboutView: React.FC<{ initialProducts?: Product[] }> = ({
                 Stay close
               </span>
               <h2 className="font-serif text-2xl sm:text-3xl md:text-4xl text-[#2C302E] leading-tight">
-                Follow the making — then order what you love.
+                Follow the making, then order what you love.
               </h2>
               <p className="text-sm text-[#2C302E]/70 font-medium leading-relaxed max-w-xl">
                 New drops, customs, and studio clips land first on Telegram and TikTok. Reach out anytime for a

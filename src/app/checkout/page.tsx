@@ -210,7 +210,7 @@ export default function CheckoutPage() {
     try {
       const snapshot = [...cartItems];
       const order = await api.post<ApiOrder>('/orders/', {
-        shipping_address: `${fullName} — ${address}`,
+        shipping_address: `${fullName}, ${address}`,
         notes: notes ? `${notes} (Contact: ${email})` : `Contact: ${email}`,
       });
       // Backend already deleted cart lines — mirror immediately so the bag is empty
@@ -221,7 +221,7 @@ export default function CheckoutPage() {
       writePendingCheckout({ orderId: order.id, snapshot });
       void queryClient.invalidateQueries({ queryKey: ['orders'] });
       setStep(2);
-      toast.success(`Order #${order.id} created — next, send your deposit proof.`, 'Order placed');
+      toast.success(`Order #${order.id} created. Next, send your deposit proof.`, 'Order placed');
     } catch (err) {
       const msg = normalizeError(err);
       setError(msg);
@@ -324,7 +324,7 @@ export default function CheckoutPage() {
       <main className="min-h-[70vh] flex flex-col items-center justify-center text-center space-y-4 px-4">
         <h1 className="font-serif text-3xl sm:text-4xl text-[#2C302E]">Sign in to continue</h1>
         <p className="text-sm text-[#2C302E]/60 max-w-sm">
-          You need an account to place an order. Taking you to sign in — your cart stays intact.
+          You need an account to place an order. Taking you to sign in. Your cart stays intact.
         </p>
         <Link
           href={`/signin?next=${encodeURIComponent('/checkout')}`}
@@ -518,7 +518,7 @@ export default function CheckoutPage() {
               </label>
               <p className="text-xs text-[#2C302E]/55 font-medium -mt-2">
                 After you pay with {getPaymentMethod(paymentMethod).shortLabel}, screenshot the
-                confirmation and upload it here — same flow as Nalack-style deposit checkout.
+                confirmation and upload it here, the same flow as Nalack-style deposit checkout.
               </p>
 
               <div className="relative border-2 border-dashed border-[#2C302E]/20 rounded-2xl p-8 hover:bg-white/50 hover:border-[#D4A373] transition-colors group cursor-pointer text-center flex flex-col items-center justify-center">
@@ -565,7 +565,7 @@ export default function CheckoutPage() {
             </button>
             {createdOrder ? (
               <p className="w-full text-center text-xs font-medium text-[#2C302E]/50">
-                Order #{createdOrder.id} is ready for deposit — shipping details are locked.
+                Order #{createdOrder.id} is ready for deposit. Shipping details are locked.
               </p>
             ) : (
               <button
@@ -599,7 +599,7 @@ export default function CheckoutPage() {
                 Order Number
               </p>
               <p className="font-mono text-xl text-[#B85D43] font-bold">
-                #ORD-KEKU-{createdOrder?.id ?? '—'}
+                #ORD-KEKU-{createdOrder?.id ?? '-'}
               </p>
             </div>
 

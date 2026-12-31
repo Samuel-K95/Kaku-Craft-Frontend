@@ -153,7 +153,7 @@ function SignInForm() {
         </h1>
         <p className="text-sm font-medium text-[#2C302E]/60">
           {returningToCheckout
-            ? "Sign in to place your order. Your cart is saved — we'll return you to checkout."
+            ? "Sign in to place your order. Your cart is saved. We'll return you to checkout."
             : 'Access your orders, custom requests, and account.'}
         </p>
       </div>

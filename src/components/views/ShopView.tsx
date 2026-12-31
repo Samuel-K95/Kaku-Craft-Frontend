@@ -241,9 +241,9 @@ export const ShopView: React.FC<ShopViewProps> = ({
           <h1 className="font-serif text-3xl sm:text-5xl md:text-6xl text-[#2C302E] leading-[1.05] tracking-tight">
             Our <span className="italic font-normal text-[#B85D43]">Collection.</span>
           </h1>
-
-          <p className="text-xs sm:text-sm text-[#2C302E]/70 leading-relaxed font-sans max-w-lg mx-auto font-medium">
-            Handmade crochet cardigans, sweaters, dolls, and bags. Beautifully made from Ethiopian wool and fine cotton.
+          <p className="text-xs sm:text-sm text-[#2C302E]/75 leading-relaxed font-sans max-w-xl mx-auto font-medium">
+            Each item is unique and handmade with love and care. If a piece is not identical to every other
+            item, that difference shows it is authentic.
           </p>
         </div>
 

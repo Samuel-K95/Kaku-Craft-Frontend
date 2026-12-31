@@ -53,7 +53,7 @@ export const StudioBespokeCTA: React.FC<StudioBespokeCTAProps> = ({
               </h2>
 
               <p className="text-xs sm:text-sm text-white/70 max-w-lg leading-relaxed font-sans font-medium">
-                Choose your colors, give us your size, or design a special doll. We will make it by hand just for you in Addis Ababa — the same craft you see in our collection.
+                Choose your colors, give us your size, or design a special doll. We will make it by hand just for you in Addis Ababa, the same craft you see in our collection.
               </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 text-xs text-white/80 font-mono">

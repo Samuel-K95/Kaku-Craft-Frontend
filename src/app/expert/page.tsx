@@ -192,7 +192,7 @@ export default function ExpertPage() {
 
       {asAdmin && !isError && (
         <div className="mb-4 rounded-2xl bg-[#52796F]/10 border border-[#52796F]/20 px-4 py-3 text-xs font-medium text-[#52796F]">
-          Viewing as admin — showing every line that has an assigned expert.
+          Viewing as admin. Showing every line that has an assigned expert.
         </div>
       )}
 

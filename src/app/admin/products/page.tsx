@@ -8,8 +8,10 @@ import { keepPreviousData, useQuery, useMutation, useQueryClient } from '@tansta
 import { Plus, Pencil, Trash2, Search } from 'lucide-react';
 import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
 import { ConfirmDialog } from '@/components/admin/ConfirmDialog';
+import { ProductDeleteDialog, ProductDeleteIntent } from '@/components/admin/ProductDeleteDialog';
 import { toCategoryOptions, useAdminCategoriesQuery } from '@/components/admin/ProductForm';
 import { formatPercent } from '@/components/shop/PriceTag';
+import { Checkbox } from '@/components/ui/checkbox';
 import { LoadingState } from '@/components/ui/LoadingSpinner';
 import { Pagination } from '@/components/ui/Pagination';
 import { api, normalizeError } from '@/lib/api';
@@ -57,6 +59,9 @@ function AdminProductsStudio() {
     slug?: string;
     name: string;
   } | null>(null);
+  const [deleteIntent, setDeleteIntent] = useState<ProductDeleteIntent | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [selectedNames, setSelectedNames] = useState<Record<string, string>>({});
   const [actionError, setActionError] = useState('');
 
   // Debounce typing into the server search; a new search starts from page 1.
@@ -111,6 +116,10 @@ function AdminProductsStudio() {
     [productPage]
   );
   const categories = useMemo(() => toCategoryOptions(serverCategories), [serverCategories]);
+  const pageIds = useMemo(() => products.map((p) => p.id), [products]);
+  const allPageSelected = pageIds.length > 0 && pageIds.every((id) => selectedIds.includes(id));
+  const somePageSelected = pageIds.some((id) => selectedIds.includes(id));
+  const selectedCount = selectedIds.length;
 
   const invalidateCatalog = () => {
     void queryClient.invalidateQueries({ queryKey: ['admin-products'] });
@@ -119,18 +128,26 @@ function AdminProductsStudio() {
     void queryClient.invalidateQueries({ queryKey: ['categories'] });
   };
 
-  const deleteProductMutation = useMutation({
-    mutationFn: (slug: string) => api.delete(`/products/items/${slug}/`),
-    onSuccess: () => {
-      invalidateCatalog();
-      toast.success('Product removed from the catalog.', 'Deleted');
-    },
-    onError: (err) => {
-      const msg = normalizeError(err);
-      setActionError(msg);
-      toast.error(msg, 'Couldn’t delete product');
-    },
-  });
+  const handleProductsDeleted = (result: { deleted: number; ids: number[] }) => {
+    const deletedIds = new Set(result.ids.map(String));
+    setSelectedIds((prev) => prev.filter((id) => !deletedIds.has(id)));
+    setSelectedNames((prev) => {
+      const next = { ...prev };
+      deletedIds.forEach((id) => {
+        delete next[id];
+      });
+      return next;
+    });
+    setDeleteIntent(null);
+    setActionError('');
+    invalidateCatalog();
+    toast.success(
+      result.deleted === 1
+        ? 'Product removed from the catalog.'
+        : `${result.deleted} products removed from the catalog.`,
+      'Deleted'
+    );
+  };
 
   const deleteCategoryMutation = useMutation({
     mutationFn: (slug: string) => api.delete(`/products/categories/${slug}/`),
@@ -157,13 +174,23 @@ function AdminProductsStudio() {
         description="Browse the catalog, open an item for full details, and edit stock, sizes, and colors."
         actions={
           tab === 'products' ? (
-            <Link
-              href="/admin/products/new"
-              className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-[#2C302E] text-white text-[10px] uppercase tracking-widest font-bold hover:bg-[#B85D43] transition-colors"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              New Product
-            </Link>
+            <>
+              <button
+                type="button"
+                onClick={() => setDeleteIntent({ kind: 'all' })}
+                className="inline-flex items-center gap-2 px-5 py-3 rounded-full border border-[#B85D43]/25 text-[#B85D43] text-[10px] uppercase tracking-widest font-bold hover:bg-[#B85D43]/10 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                Delete All
+              </button>
+              <Link
+                href="/admin/products/new"
+                className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-[#2C302E] text-white text-[10px] uppercase tracking-widest font-bold hover:bg-[#B85D43] transition-colors"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                New Product
+              </Link>
+            </>
           ) : (
             <Link
               href="/admin/products/categories/new"
@@ -243,6 +270,40 @@ function AdminProductsStudio() {
             />
           </div>
 
+          {selectedCount > 0 && (
+            <div className="mb-4 rounded-2xl border border-[#EFEBE4] bg-[#EFEBE4]/50 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+              <p className="text-xs font-medium text-[#2C302E]/70">
+                {selectedCount === 1 ? '1 product selected' : `${selectedCount} products selected`}
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedIds([]);
+                    setSelectedNames({});
+                  }}
+                  className="px-3 py-2 rounded-full text-[10px] uppercase tracking-widest font-bold border border-[#2C302E]/10 hover:bg-[#FDFBF7]"
+                >
+                  Clear
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setDeleteIntent({
+                      kind: 'selected',
+                      ids: selectedIds.map((id) => Number(id)).filter((id) => Number.isInteger(id) && id > 0),
+                      names: selectedIds.map((id) => selectedNames[id]).filter(Boolean),
+                    })
+                  }
+                  className="inline-flex items-center gap-1 px-3 py-2 rounded-full text-[10px] uppercase tracking-widest font-bold text-[#B85D43] border border-[#B85D43]/20 hover:bg-[#B85D43]/10 disabled:opacity-40"
+                >
+                  <Trash2 className="w-3 h-3" />
+                  Delete Selected
+                </button>
+              </div>
+            </div>
+          )}
+
           <div className="rounded-[28px] border border-[#EFEBE4] bg-[#FDFBF7] overflow-hidden">
             <div className="overflow-x-auto">
               <table
@@ -251,6 +312,34 @@ function AdminProductsStudio() {
               >
                 <thead>
                   <tr className="border-b border-[#EFEBE4] text-[10px] uppercase tracking-widest font-bold text-[#2C302E]/50">
+                    <th className="px-4 py-4 w-12">
+                      <Checkbox
+                        checked={allPageSelected ? true : somePageSelected ? 'indeterminate' : false}
+                        onCheckedChange={(checked) => {
+                          if (checked === true) {
+                            setSelectedIds((prev) => Array.from(new Set([...prev, ...pageIds])));
+                            setSelectedNames((prev) => {
+                              const next = { ...prev };
+                              products.forEach((product) => {
+                                next[product.id] = product.name;
+                              });
+                              return next;
+                            });
+                          } else {
+                            setSelectedIds((prev) => prev.filter((id) => !pageIds.includes(id)));
+                            setSelectedNames((prev) => {
+                              const next = { ...prev };
+                              pageIds.forEach((id) => {
+                                delete next[id];
+                              });
+                              return next;
+                            });
+                          }
+                        }}
+                        aria-label="Select all products on this page"
+                        disabled={products.length === 0}
+                      />
+                    </th>
                     <th className="px-6 py-4">Product</th>
                     <th className="px-6 py-4 hidden sm:table-cell">Category</th>
                     <th className="px-6 py-4">Stock</th>
@@ -262,14 +351,14 @@ function AdminProductsStudio() {
                 <tbody>
                   {productsLoading && (
                     <tr>
-                      <td colSpan={6}>
+                      <td colSpan={7}>
                         <LoadingState label="Loading products" className="py-8" />
                       </td>
                     </tr>
                   )}
                   {!productsLoading && !listError && products.length === 0 && (
                     <tr>
-                      <td colSpan={6} className="px-6 py-8 text-sm text-[#2C302E]/50">
+                      <td colSpan={7} className="px-6 py-8 text-sm text-[#2C302E]/50">
                         {search
                           ? `No products match “${search}”.`
                           : activeFilter === 'active'
@@ -286,6 +375,30 @@ function AdminProductsStudio() {
                       onClick={() => p.slug && router.push(`/admin/products/${p.slug}`)}
                       className="border-b border-[#EFEBE4]/70 last:border-0 hover:bg-[#EFEBE4]/40 cursor-pointer transition-colors"
                     >
+                      <td
+                        className="px-4 py-4"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <Checkbox
+                          checked={selectedIds.includes(p.id)}
+                          onCheckedChange={(checked) => {
+                            setSelectedIds((prev) =>
+                              checked === true
+                                ? prev.includes(p.id)
+                                  ? prev
+                                  : [...prev, p.id]
+                                : prev.filter((id) => id !== p.id)
+                            );
+                            setSelectedNames((prev) => {
+                              const next = { ...prev };
+                              if (checked === true) next[p.id] = p.name;
+                              else delete next[p.id];
+                              return next;
+                            });
+                          }}
+                          aria-label={`Select ${p.name}`}
+                        />
+                      </td>
                       <td className="px-6 py-4">
                         <div className="flex items-center gap-3 min-w-0">
                           <div className="relative w-12 h-14 rounded-t-[18px] rounded-b-[10px] overflow-hidden border border-[#EFEBE4] shrink-0 bg-[#EFEBE4]">
@@ -354,14 +467,18 @@ function AdminProductsStudio() {
                           )}
                           <button
                             type="button"
-                            onClick={() =>
-                              setConfirmDelete({
-                                type: 'product',
+                            onClick={() => {
+                              if (!p.slug) {
+                                setActionError('Missing slug for delete.');
+                                return;
+                              }
+                              setDeleteIntent({
+                                kind: 'single',
                                 id: p.id,
                                 slug: p.slug,
                                 name: p.name,
-                              })
-                            }
+                              });
+                            }}
                             className="inline-flex items-center gap-1 px-3 py-2 rounded-full text-[10px] uppercase tracking-widest font-bold text-[#B85D43] border border-[#B85D43]/20 hover:bg-[#B85D43]/10"
                           >
                             <Trash2 className="w-3 h-3" />
@@ -465,13 +582,16 @@ function AdminProductsStudio() {
             return;
           }
           setActionError('');
-          if (confirmDelete.type === 'product') {
-            deleteProductMutation.mutate(confirmDelete.slug);
-          } else {
-            deleteCategoryMutation.mutate(confirmDelete.slug);
-          }
+          deleteCategoryMutation.mutate(confirmDelete.slug);
           setConfirmDelete(null);
         }}
+      />
+
+      <ProductDeleteDialog
+        open={!!deleteIntent}
+        intent={deleteIntent}
+        onCancel={() => setDeleteIntent(null)}
+        onDeleted={handleProductsDeleted}
       />
     </div>
   );

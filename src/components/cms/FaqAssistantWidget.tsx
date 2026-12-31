@@ -92,7 +92,7 @@ export const FaqAssistantWidget: React.FC = () => {
         {
           id: newId(),
           role: 'assistant',
-          content: 'Sorry — I couldn’t reach the studio assistant just now. Try again in a moment.',
+          content: 'Sorry, I couldn’t reach the studio assistant just now. Try again in a moment.',
         },
       ]);
     } finally {
